@@ -250,6 +250,9 @@ namespace RockWeb.Blocks.Connection
                 nbNotAllowedToEdit.Visible = false;
                 nbInvalidGroupType.Visible = false;
                 nbInvalidGroupTypes.Visible = false;
+                nbWorkflowError.Visible = false;
+                nbGroupNotAvailable.Visible = false;
+                nbConnectorGroupNotAvailable.Visible = false;
 
                 DefaultConnectors = new Dictionary<int, int>();
                 foreach ( var item in lvDefaultConnectors.Items )
@@ -937,6 +940,22 @@ namespace RockWeb.Blocks.Connection
                 var group = new GroupService( rockContext ).Get( groupId );
                 if ( group != null )
                 {
+                    /*
+                        11/10/2026 - MSE
+
+                        The group picker value is a posted form field, so it can be changed after the page renders.
+                        Repeat the picker's VIEW filter here. A group already on the opportunity is accepted so an
+                        unchanged value keeps saving. Nothing is added to GroupsState when this refuses.
+
+                        Reason: Posted placement groups must be ones the person is allowed to view.
+                    */
+                    if ( !GroupsState.Any( g => g.GroupId == group.Id ) && !group.IsAuthorized( Authorization.VIEW, CurrentPerson ) )
+                    {
+                        nbGroupNotAvailable.Text = "One or more of the selected groups are not available.";
+                        nbGroupNotAvailable.Visible = true;
+                        return;
+                    }
+
                     int? groupTypeId = ddlGroupType.SelectedValueAsInt();
                     if ( groupTypeId.HasValue && group.GroupTypeId != groupTypeId.Value )
                     {
@@ -1212,6 +1231,25 @@ namespace RockWeb.Blocks.Connection
         {
             Guid guid = hfConnectorGroupGuid.Value.AsGuid();
             var connectorGroup = ConnectorGroupsState.Where( g => g.Guid.Equals( guid ) ).FirstOrDefault();
+
+            /*
+                11/10/2026 - MSE
+
+                The group picker value is a posted form field, so it can be changed after the page renders.
+                Repeat the picker's VIEW filter here, before a new row is added to ConnectorGroupsState so a refused
+                save leaves nothing behind. The group already on the row being edited is accepted so an unchanged
+                value keeps saving.
+
+                Reason: Posted connector groups must be ones the person is allowed to view.
+            */
+            var postedGroup = new GroupService( new RockContext() ).Get( gpGroup.ItemId.AsInteger() );
+            if ( postedGroup != null && postedGroup.Id != connectorGroup?.GroupId && !postedGroup.IsAuthorized( Authorization.VIEW, CurrentPerson ) )
+            {
+                nbConnectorGroupNotAvailable.Text = "The selected group is not available.";
+                nbConnectorGroupNotAvailable.Visible = true;
+                return;
+            }
+
             if ( connectorGroup == null )
             {
                 connectorGroup = new GroupStateObj();
@@ -1444,6 +1482,42 @@ namespace RockWeb.Blocks.Connection
                 workflowTypeStateObj = WorkflowsState.FirstOrDefault( l => l.Guid.Equals( guid ) );
             }
 
+            /*
+                11/10/2026 - MSE
+
+                The workflow type picker value is a posted form field, so it can be changed after the page renders.
+                Repeat the picker's VIEW filter here, before a new row is added to WorkflowsState so a refused save
+                leaves nothing behind. The workflow type already on the row being edited is accepted so an unchanged
+                value keeps saving.
+
+                Reason: Posted workflow types must be ones the person is allowed to view.
+            */
+            var postedWorkflowTypeId = wpWorkflowType.SelectedValueAsId();
+            var workflowType = postedWorkflowTypeId.HasValue ? new WorkflowTypeService( new RockContext() ).Get( postedWorkflowTypeId.Value ) : null;
+            if ( workflowType == null ||
+                ( workflowType.Id != workflowTypeStateObj?.WorkflowTypeId && !workflowType.IsAuthorized( Authorization.VIEW, CurrentPerson ) ) )
+            {
+                nbWorkflowError.Text = "The selected workflow type is not available.";
+                nbWorkflowError.Visible = true;
+                return;
+            }
+
+            /*
+                11/10/2026 - MSE
+
+                The include and exclude data view picker values are posted form fields, so they can be changed after
+                the page renders. Repeat the pickers' filter here (a person data view, with VIEW on the data view and
+                on its filter). The data views already on the row being edited are accepted so an unchanged value
+                keeps saving. Both values are saved whatever the trigger type, so they are always checked, before
+                anything is changed so a refused save leaves nothing behind.
+
+                Reason: Posted data views must be ones the person is allowed to view.
+            */
+            if ( !AreWorkflowDataViewsAllowed( workflowTypeStateObj?.IncludeDataViewId, workflowTypeStateObj?.ExcludeDataViewId ) )
+            {
+                return;
+            }
+
             if ( workflowTypeStateObj == null )
             {
                 workflowTypeStateObj = new WorkflowTypeStateObj();
@@ -1451,12 +1525,8 @@ namespace RockWeb.Blocks.Connection
                 WorkflowsState.Add( workflowTypeStateObj );
             }
 
-            var workflowType = new WorkflowTypeService( new RockContext() ).Get( wpWorkflowType.SelectedValueAsId().Value );
-            if ( workflowType != null )
-            {
-                workflowTypeStateObj.WorkflowTypeId = workflowType.Id;
-                workflowTypeStateObj.WorkflowTypeName = workflowType.Name;
-            }
+            workflowTypeStateObj.WorkflowTypeId = workflowType.Id;
+            workflowTypeStateObj.WorkflowTypeName = workflowType.Name;
 
             workflowTypeStateObj.TriggerType = ddlTriggerType.SelectedValueAsEnum<ConnectionWorkflowTriggerType>();
             workflowTypeStateObj.QualifierValue = string.Format( "|{0}|{1}|", ddlPrimaryQualifier.SelectedValue, ddlSecondaryQualifier.SelectedValue );
@@ -1469,6 +1539,56 @@ namespace RockWeb.Blocks.Connection
 
             BindWorkflowGrid();
             HideDialog();
+        }
+
+        /// <summary>
+        /// Determines whether the include and exclude data views posted by the workflow dialog can be saved by the current person.
+        /// Shows a message when they cannot.
+        /// </summary>
+        /// <param name="currentIncludeDataViewId">The include data view already on the workflow being edited, if any.</param>
+        /// <param name="currentExcludeDataViewId">The exclude data view already on the workflow being edited, if any.</param>
+        /// <returns><c>true</c> if each data view is empty, unchanged, or a person data view the current person can view; otherwise <c>false</c>.</returns>
+        private bool AreWorkflowDataViewsAllowed( int? currentIncludeDataViewId, int? currentExcludeDataViewId )
+        {
+            return IsWorkflowDataViewAllowed( dvpIncludeDataView.SelectedValueAsId(), currentIncludeDataViewId )
+                && IsWorkflowDataViewAllowed( dvpExcludeDataView.SelectedValueAsId(), currentExcludeDataViewId );
+        }
+
+        /// <summary>
+        /// Determines whether a single data view posted by the workflow dialog can be saved by the current person.
+        /// Shows a message when it cannot.
+        /// </summary>
+        /// <param name="postedDataViewId">The posted data view identifier.</param>
+        /// <param name="currentDataViewId">The data view already on the workflow being edited, if any.</param>
+        /// <returns><c>true</c> if no data view is posted, it is unchanged, or it is a person data view the current person can view; otherwise <c>false</c>.</returns>
+        private bool IsWorkflowDataViewAllowed( int? postedDataViewId, int? currentDataViewId )
+        {
+            if ( !postedDataViewId.HasValue || postedDataViewId == currentDataViewId )
+            {
+                return true;
+            }
+
+            var postedDataView = DataViewCache.Get( postedDataViewId.Value );
+            if ( postedDataView != null &&
+                postedDataView.EntityTypeId == EntityTypeCache.Get( typeof( Person ) ).Id &&
+                postedDataView.IsAuthorized( Authorization.VIEW, CurrentPerson ) )
+            {
+                var dataViewFilter = postedDataView.DataViewFilter;
+                if ( dataViewFilter == null )
+                {
+                    return true;
+                }
+
+                var allEntityFilters = DataViewFilterCache.All().Where( df => df.EntityTypeId == postedDataView.EntityTypeId ).ToList();
+                if ( dataViewFilter.IsAuthorized( Authorization.VIEW, CurrentPerson, allEntityFilters ) )
+                {
+                    return true;
+                }
+            }
+
+            nbWorkflowError.Text = "The selected data view is not available.";
+            nbWorkflowError.Visible = true;
+            return false;
         }
 
         /// <summary>
