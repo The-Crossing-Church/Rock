@@ -212,7 +212,7 @@ export default defineComponent({
       let sspActions = [] as any[]
       if(this.selected?.attributes && this.selected?.attributeValues && this.editCategories?.length > 0) {
         this.editCategories?.forEach(cat => {
-          let info = helper.sectionInfo.filter(si => {
+          let info = this.helper.sectionInfo.filter(si => {
             return cat == si.cat
           })[0]
           if(!this.categoriesWithChanges.includes(cat)) {
@@ -478,13 +478,16 @@ export default defineComponent({
     if(id) {
       this.selectItem({idKey: id})
     }
+    if(this.viewModel?.editCategories) {
+      this.editCategories = this.viewModel.editCategories.map(c => c.name)
+    }
   },
   template: `
 <div class="card mb-2">
-  <tcc-table :openByDefault="true" option="Pending Confirmation" :events="viewModel.pending" :ministryAttr="ministryAttr" :resources="resources" v-on:updatestatus="updateFromGridAction" v-on:selectitem="selectItem"></tcc-table>
+  <tcc-table :openByDefault="true" option="Pending Confirmation" :events="viewModel.pending" :ministryAttr="ministryAttr" :resources="resources" :editCategories="editCategories" v-on:updatestatus="updateFromGridAction" v-on:selectitem="selectItem"></tcc-table>
 </div>
 <div class="card mb-2">
-  <tcc-table :openByDefault="false" option="Cancelled" :events="viewModel.cancelled" :ministryAttr="ministryAttr" :resources="resources" v-on:updatestatus="updateFromGridAction" v-on:selectitem="selectItem"></tcc-table>
+  <tcc-table :openByDefault="false" option="Cancelled" :events="viewModel.cancelled" :ministryAttr="ministryAttr" :resources="resources" :editCategories="editCategories" v-on:updatestatus="updateFromGridAction" v-on:selectitem="selectItem"></tcc-table>
 </div>
 <div class="card">
   <div style="display: flex; align-items: center;">
@@ -610,7 +613,7 @@ export default defineComponent({
         :sortValue="helper.getRequestStatusSortValue"
       >
         <template #format="{ row }">
-          <tcc-grid :request="row" v-on:updatestatus="updateFromGridAction"></tcc-grid>
+          <tcc-grid :request="row" v-on:updatestatus="updateFromGridAction" :editCategories="editCategories"></tcc-grid>
         </template>
       </rck-col>
     </rck-grid>

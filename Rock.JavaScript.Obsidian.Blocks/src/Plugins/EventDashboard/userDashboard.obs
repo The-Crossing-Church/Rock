@@ -208,7 +208,7 @@ export default defineComponent({
             return false
           }
           if(this.selected?.attributeValues?.RequestStatus) {
-            return this.selected.attributeValues.RequestStatus == 'Draft' || this.selected.attributeValues.RequestStatus == 'Submitted' || this.selected.attributeValues.RequestStatus == 'In Progress' || this.selected.attributeValues.RequestStatus == 'Approved' || this.selected.attributeValues.RequestStatus == 'Pending Changes'
+            return this.selected.attributeValues.RequestStatus == 'Draft' || this.selected.attributeValues.RequestStatus == 'Submitted' || this.selected.attributeValues.RequestStatus == 'In Progress' || this.selected.attributeValues.RequestStatus == 'Approved' || this.selected.attributeValues.RequestStatus == 'Confirmed' || this.selected.attributeValues.RequestStatus == 'Pending Confirmation' || this.selected.attributeValues.RequestStatus == 'Pending Changes'
           }
         }
         return false

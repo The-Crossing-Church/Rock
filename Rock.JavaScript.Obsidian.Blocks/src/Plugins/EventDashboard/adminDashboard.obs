@@ -167,6 +167,23 @@ export default defineComponent({
         }
         return ""
       },
+      approveStatus() {
+        //"Approve" action is either "Pending Confirmation" or "Confirm" based on services requested
+        if(this.selected?.attributeValues) {
+          let hasService = false
+          this.helper.sectionInfo.forEach(section => {
+            if(section.attr && section.status) {
+              if(this.selected.attributeValues[section.attr] == 'True'){
+                hasService = true
+              }
+            }
+          })
+          if(!hasService) {
+            return { text: "Confirm", value: "Confirmed" }
+          }
+        }
+        return { text: "Pending Confirmation", value: "Pending Confirmation" }
+      },
       ministryAttr(): PublicAttributeBag | undefined {
         if(this.viewModel) {
           let event
@@ -739,14 +756,14 @@ export default defineComponent({
           </template>
         </rck-pop>
       </div>
-      <rck-btn btnType="accent" v-if="selectedStatus != 'Approved' && selectedStatus != 'Pending Changes'" @click="updateStatus('Approved')">
+      <rck-btn btnType="accent" v-if="selectedStatus != 'Confirmed' && selectedStatus != 'Pending Confirmation' && selectedStatus != 'Pending Changes'" @click="updateStatus(approveStatus.value)">
         <i class="mr-1 fa fa-check"></i>
-        Approve
+        {{ approveStatus.text }}
       </rck-btn>
       <div v-if="selectedStatus == 'Pending Changes'" style="position: relative;">
         <rck-pop v-model:isVisible="approvePop" trigger="click" placement="top">
           <div style="display: flex; flex-direction: column;">
-            <rck-btn class="mb-1" btnType="accent" @click="updateStatus('Approved')">
+            <rck-btn class="mb-1" btnType="accent" @click="updateStatus(approveStatus.value)">
               <i class="mr-1 fa fa-check"></i>
               Request
             </rck-btn>

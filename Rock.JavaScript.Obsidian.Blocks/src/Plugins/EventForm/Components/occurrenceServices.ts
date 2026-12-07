@@ -59,7 +59,7 @@ export default defineComponent({
       }
       let eventDate = helper.dateFromString(this.e?.attributeValues?.EventDate)
       let compareDate = DateTime.now()
-      if(this.request?.attributeValues?.RequestStatus != 'Draft' && this.request?.startDateTime) {
+      if(this.request?.attributeValues?.RequestStatus != 'Draft' && this.request?.startDateTime && this.e?.attributeValues && this.e.attributeValues[attr] == 'True') {
         compareDate = helper.dateFromString(this.request.startDateTime)
       }
       compareDate = compareDate.startOf("day").plus({ days: section.days })

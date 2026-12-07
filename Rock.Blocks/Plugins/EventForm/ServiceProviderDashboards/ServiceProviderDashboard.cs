@@ -395,7 +395,6 @@ namespace Rock.Blocks.Plugins.EventDashboard.ServiceProviderDashboards
                     rockContext.SaveChanges();
                 }
 
-
                 //Notifications
                 ConcurrentBag<Task> taskBag = new ConcurrentBag<Task>();
                 Task task = new Task( () =>
@@ -439,6 +438,17 @@ namespace Rock.Blocks.Plugins.EventDashboard.ServiceProviderDashboards
                 item.LoadAttributes();
                 item.SetAttributeValue( statusKey, value );
                 item.SaveAttributeValue( statusKey );
+                if ( item.GetAttributeValue( "RequestStatus" ) == "Pending Changes" )
+                {
+                    //Update on both original and changes so we don't end up with another unresolved change
+                    var changes = item.ChildItems.FirstOrDefault( ci => ci.ChildContentChannelItem.ContentChannelId == EventChangesContentChannelId );
+                    if ( changes != null )
+                    {
+                        changes.LoadAttributes();
+                        changes.SetAttributeValue( statusKey, value );
+                        changes.SaveAttributeValue( statusKey );
+                    }
+                }
                 var section = EventFormHelper.SectionMappings.FirstOrDefault( si => si.status == statusKey );
                 string message = item.Title + " was updated";
                 if ( section != null )
@@ -604,7 +614,6 @@ namespace Rock.Blocks.Plugins.EventDashboard.ServiceProviderDashboards
             item.LoadAttributes();
             AttributeCache eventDatesAttr = item.Attributes.FirstOrDefault( attr => attr.Key == "EventDates" ).Value;
             AttributeCache requestStatusAttr = item.Attributes.FirstOrDefault( attr => attr.Key == "RequestStatus" ).Value;
-            //AttributeCache ministryAttr = item.Attributes.FirstOrDefault( attr => attr.Key == "Ministry" ).Value;
             AttributeCache requestTypeAttr = item.Attributes.FirstOrDefault( attr => attr.Key == "RequestType" ).Value;
             List<AttributeCache> serviceAttrs = item.Attributes.Where( attr => serviceAttrKeys.Contains( attr.Key ) ).Select( kvp => kvp.Value ).ToList();
             List<AttributeCache> serviceStatusAttrs = item.Attributes.Where( attr => serviceStatusAttrKeys.Contains( attr.Key ) ).Select( kvp => kvp.Value ).ToList();
@@ -670,14 +679,34 @@ namespace Rock.Blocks.Plugins.EventDashboard.ServiceProviderDashboards
             {
                 //This strategy will only pull up newly edited requests that have the specific attribute values
                 //Doing the opposite pulls things from pending when not all of a SSPs services have been confirmed
+                //List<int?> requestsWithUnresolvedSS = new List<int?>();
+                //foreach ( DefinedValue service in SupportServices )
+                //{
+                //    string serviceKey = service.GetAttributeValue( "ServiceAttributeKey" );
+                //    string statusKey = service.GetAttributeValue( "StatusAttributeKey" );
+                //    int? serviceAttrId = serviceAttrs.Where( attr => attr.Key == serviceKey ).Select( attr => attr.Id ).FirstOrDefault();
+                //    int? statusAttrId = serviceStatusAttrs.Where( attr => attr.Key == statusKey ).Select( attr => attr.Id ).FirstOrDefault();
+                //    if ( serviceAttrId.HasValue && serviceAttrId.Value > 0 && statusAttrId.HasValue && statusAttrId.Value > 0 )
+                //    {
+                //        var statusValues = av_svc.Queryable().Where( av => av.AttributeId == statusAttrId.Value && av.Value == "0" );
+                //        var serviceValues = av_svc.Queryable().Where( av => av.AttributeId == serviceAttrId.Value && av.ValueAsBoolean == true );
+                //        var x = statusValues.ToList();
+                //        var y = serviceValues.ToList();
+                //        var unresolved = serviceValues
+                //            .Join( statusValues,
+                //                svc_attr => svc_attr.EntityId,
+                //                status_attr => status_attr.EntityId,
+                //                ( svc_attr, status_attr ) => svc_attr.EntityId
+                //            ).ToList();
+                //        requestsWithUnresolvedSS.AddRange( unresolved );
+                //    }
+                //}
+                //items = items.Where( i => requestsWithUnresolvedSS.Contains( i.Id ) );
                 var completedProcessing = av_svc.Queryable().Where( av => serviceStatusAttrIds.Contains( av.AttributeId ) && av.Value != "0" )
                     .GroupBy( av => av.EntityId )
                     .Where( grp => grp.Count() == serviceStatusAttrIds.Count )
                     .Select( grp => grp.Key );
                 items = items.Where( i => !completedProcessing.Contains( i.Id ) );
-
-                //var pendingService = av_svc.Queryable().Where( av => serviceStatusAttrIds.Contains( av.AttributeId ) && av.Value == "0" ).Select( av => av.EntityId ).Distinct();
-                //items = items.Where( i => pendingService.Contains( i.Id ) );
             }
             else if ( option != SSPDashboardOption.All )
             {

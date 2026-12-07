@@ -1353,7 +1353,7 @@ export default defineComponent({
           <template v-if="viewModel.request.attributeValues.NeedsSpace == 'True'">
             <h3 class="text-primary">
               Space Information
-              <rck-btn v-if="viewModel.request.attributeValues.IsSame == 'False'" btnType="accent-outlined" class="rounded-huge" @click="preFillSource = ''; preFillTarget = e.attributeValues.EventDate; preFillModalOption = 'Event Space'; preFillModal = true;">Prefill Section</rck-btn>
+              <rck-btn v-if="viewModel.request.attributeValues.IsSame == 'False' && !detailReadonlySections[idx]?.readonlySections?.includes('Space')" btnType="accent-outlined" class="rounded-huge" @click="preFillSource = ''; preFillTarget = e.attributeValues.EventDate; preFillModalOption = 'Event Space'; preFillModal = true;">Prefill Section</rck-btn>
             </h3>
             <tcc-space :e="e" :request="viewModel.request" :originalRequest="viewModel.originalRequest" :locations="viewModel.locations" :existing="viewModel.existing" :showValidation="pagesViewed.includes(idx + 2)" :isSuperUser="viewModel.isSuperUser" :readonly="detailReadonlySections[idx]?.readonlySections?.includes('Space')" :isMultiOccurrence="viewModel.events.length > 1" :refName="getRefName('space', idx)" @validation-change="validationChange" :ref="getRefName('space', idx)"></tcc-space>
             <br/>
@@ -1361,7 +1361,7 @@ export default defineComponent({
           <template v-if="viewModel.request.attributeValues.NeedsCatering == 'True'">
             <h3 class="text-primary">
               Catering Information
-              <rck-btn v-if="viewModel.request.attributeValues.IsSame == 'False'" btnType="accent-outlined" class="rounded-huge" @click="preFillSource = ''; preFillTarget = e.attributeValues.EventDate; preFillModalOption = 'Event Catering'; preFillModal = true;">Prefill Section</rck-btn>
+              <rck-btn v-if="viewModel.request.attributeValues.IsSame == 'False' && !detailReadonlySections[idx]?.readonlySections?.includes('Catering')" btnType="accent-outlined" class="rounded-huge" @click="preFillSource = ''; preFillTarget = e.attributeValues.EventDate; preFillModalOption = 'Event Catering'; preFillModal = true;">Prefill Section</rck-btn>
             </h3>
             <tcc-catering :e="e" :request="viewModel.request" :showValidation="pagesViewed.includes(idx + 2)" :vendorList="viewModel.vendorList" :refName="getRefName('catering', idx)" @validation-change="validationChange" :ref="getRefName('catering', idx)" :readonly="detailReadonlySections[idx]?.readonlySections?.includes('Catering')" :isMultiOccurrence="viewModel.events.length > 1"></tcc-catering>
             <br/>
@@ -1369,7 +1369,7 @@ export default defineComponent({
           <template v-if="viewModel.request.attributeValues.NeedsOpsAccommodations == 'True'">
             <h3 class="text-primary">
               Other Accomodations
-              <rck-btn v-if="viewModel.request.attributeValues.IsSame == 'False'" btnType="accent-outlined" class="rounded-huge" @click="preFillSource = ''; preFillTarget = e.attributeValues.EventDate; preFillModalOption = 'Event Ops Requests'; preFillModal = true;">Prefill Section</rck-btn>
+              <rck-btn v-if="viewModel.request.attributeValues.IsSame == 'False' && !detailReadonlySections[idx]?.readonlySections?.includes('Ops')" btnType="accent-outlined" class="rounded-huge" @click="preFillSource = ''; preFillTarget = e.attributeValues.EventDate; preFillModalOption = 'Event Ops Requests'; preFillModal = true;">Prefill Section</rck-btn>
             </h3>
             <tcc-ops :e="e" :request="viewModel.request" :showValidation="pagesViewed.includes(idx + 2)" :locations="viewModel.locations" :locationSetUp="viewModel.locationSetupMatrix" :inventoryList="viewModel.inventoryList" :existing="viewModel.existing" :inventoryAttrs="viewModel.opsInventoryAttrs" :isMultiOccurrence="viewModel.events.length > 1" :refName="getRefName('ops', idx)" @validation-change="validationChange" :ref="getRefName('ops', idx)" :readonly="detailReadonlySections[idx]?.readonlySections?.includes('Ops')"></tcc-ops>
             <br/>
@@ -1377,7 +1377,7 @@ export default defineComponent({
           <template v-if="viewModel.request.attributeValues.NeedsChildCare == 'True'">
             <h3 class="text-primary">
               Childcare Information
-              <rck-btn v-if="viewModel.request.attributeValues.IsSame == 'False'" btnType="accent-outlined" class="rounded-huge" @click="preFillSource = ''; preFillTarget = e.attributeValues.EventDate; preFillModalOption = 'Event Childcare'; preFillModal = true;">Prefill Section</rck-btn>
+              <rck-btn v-if="viewModel.request.attributeValues.IsSame == 'False' && !detailReadonlySections[idx]?.readonlySections?.includes('Childcare')" btnType="accent-outlined" class="rounded-huge" @click="preFillSource = ''; preFillTarget = e.attributeValues.EventDate; preFillModalOption = 'Event Childcare'; preFillModal = true;">Prefill Section</rck-btn>
             </h3>
             <tcc-childcare :e="e" :showValidation="pagesViewed.includes(idx + 2)" :refName="getRefName('childcare', idx)" @validation-change="validationChange" :ref="getRefName('childcare', idx)" :readonly="detailReadonlySections[idx]?.readonlySections?.includes('Childcare')" :isMultiOccurrence="viewModel.events.length > 1"></tcc-childcare>
             <br v-if="viewModel.request.attributeValues.NeedsChildCareCatering == 'True'" />
@@ -1393,7 +1393,7 @@ export default defineComponent({
           <template v-if="viewModel.request.attributeValues.NeedsRegistration == 'True'">
             <h3 class="text-primary">
               Registration Information
-              <rck-btn v-if="viewModel.request.attributeValues.IsSame == 'False'" btnType="accent-outlined" class="rounded-huge" @click="preFillSource = ''; preFillTarget = e.attributeValues.EventDate; preFillModalOption = 'Event Registration'; preFillModal = true;">Prefill Section</rck-btn>
+              <rck-btn v-if="viewModel.request.attributeValues.IsSame == 'False' && !detailReadonlySections[idx]?.readonlySections?.includes('Registration')" btnType="accent-outlined" class="rounded-huge" @click="preFillSource = ''; preFillTarget = e.attributeValues.EventDate; preFillModalOption = 'Event Registration'; preFillModal = true;">Prefill Section</rck-btn>
             </h3>
             <tcc-registration :e="e" :request="viewModel.request" :original="viewModel.originalRequest" :ministries="viewModel.ministries" :discountAttrs="viewModel.discountCodeAttrs" :regAttrs="viewModel.reqQuestionAttrs" :locations="viewModel.locations" :showValidation="pagesViewed.includes(idx + 2)" :refName="getRefName('reg', idx)" @validation-change="validationChange" @validate="validate" :ref="getRefName('reg', idx)" :readonly="detailReadonlySections[idx]?.readonlySections?.includes('Registration')" :isMultiOccurrence="viewModel.events.length > 1"></tcc-registration>
             <br/>
@@ -1401,7 +1401,7 @@ export default defineComponent({
           <template v-if="viewModel.request.attributeValues.NeedsCheckin == 'True'">
             <h3 class="text-primary">
               Check-in Information
-              <rck-btn v-if="viewModel.request.attributeValues.IsSame == 'False'" btnType="accent-outlined" class="rounded-huge" @click="preFillSource = ''; preFillTarget = e.attributeValues.EventDate; preFillModalOption = 'Event Check-in'; preFillModal = true;">Prefill Section</rck-btn>
+              <rck-btn v-if="viewModel.request.attributeValues.IsSame == 'False' && !detailReadonlySections[idx]?.readonlySections?.includes('Check-in')" btnType="accent-outlined" class="rounded-huge" @click="preFillSource = ''; preFillTarget = e.attributeValues.EventDate; preFillModalOption = 'Event Check-in'; preFillModal = true;">Prefill Section</rck-btn>
             </h3>
             <tcc-check-in :e="e" :request="viewModel.request" :original="viewModel.originalRequest" :ministries="viewModel.ministries" :locations="viewModel.locations" :showValidation="pagesViewed.includes(idx + 2)" :refName="getRefName('reg', idx)" @validation-change="validationChange" :ref="getRefName('reg', idx)" :readonly="detailReadonlySections[idx]?.readonlySections?.includes('Check-in')" :isMultiOccurrence="viewModel.events.length > 1"></tcc-check-in>
             <br/>
@@ -1409,7 +1409,7 @@ export default defineComponent({
           <template v-if="viewModel.request.attributeValues.NeedsOnline == 'True'">
             <h3 class="text-primary">
               Zoom Information
-              <rck-btn v-if="viewModel.request.attributeValues.IsSame == 'False'" btnType="accent-outlined" class="rounded-huge" @click="preFillSource = ''; preFillTarget = e.attributeValues.EventDate; preFillModalOption = 'Event Online'; preFillModal = true;">Prefill Section</rck-btn>
+              <rck-btn v-if="viewModel.request.attributeValues.IsSame == 'False' && !detailReadonlySections[idx]?.readonlySections?.includes('Online')" btnType="accent-outlined" class="rounded-huge" @click="preFillSource = ''; preFillTarget = e.attributeValues.EventDate; preFillModalOption = 'Event Online'; preFillModal = true;">Prefill Section</rck-btn>
             </h3>
             <tcc-online :e="e" :showValidation="pagesViewed.includes(idx + 2)" :refName="getRefName('online', idx)" @validation-change="validationChange" :ref="getRefName('online', idx)" :readonly="detailReadonlySections[idx]?.readonlySections?.includes('Online')" :isMultiOccurrence="viewModel.events.length > 1"></tcc-online>
             <br/>

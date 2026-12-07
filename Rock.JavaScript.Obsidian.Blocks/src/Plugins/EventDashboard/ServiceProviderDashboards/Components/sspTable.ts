@@ -41,7 +41,8 @@ export default defineComponent({
       openByDefault: Boolean,
       users: Array as PropType<any[]>,
       resources: Array as PropType<any[]>,
-      ministryAttr: Object as PropType<PublicAttributeBag>
+      ministryAttr: Object as PropType<PublicAttributeBag>,
+      editCategories: Array
     },
     setup() {
 
@@ -306,7 +307,7 @@ export default defineComponent({
       visiblePriority="xs"
     >
       <template #format="{ row }">
-        <tcc-grid :request="row" v-on:updatestatus="updateFromGridAction"></tcc-grid>
+        <tcc-grid :request="row" :editCategories="editCategories" v-on:updatestatus="updateFromGridAction"></tcc-grid>
       </template>
     </rck-col>
   </rck-grid>
