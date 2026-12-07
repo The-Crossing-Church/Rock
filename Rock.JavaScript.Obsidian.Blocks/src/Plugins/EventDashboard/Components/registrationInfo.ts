@@ -36,7 +36,8 @@ export default defineComponent({
                 continue
               }
               if(this.details?.attributeValues?.EventNeedsSeparateLink == 'False' && key != 'NeedsRegistration' && key != 'EventNeedsSeparateLink') {
-                continue
+                //TODO Cooksey: figure out how to appropriately hide the section if not new info without hiding everything
+                //continue
               }
               if(this.details.attributes[key].fieldTypeGuid == '6b6aa175-4758-453f-8d83-fcd8044b5f36') {
                 //Date fields, need to handle the equality check differently
