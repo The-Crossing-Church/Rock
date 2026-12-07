@@ -12,7 +12,8 @@ export default defineComponent({
     service: String,
     action: String,
     value: String,
-    statusKey: String
+    statusKey: String,
+    className: String
   },
   setup() {
 
@@ -65,6 +66,6 @@ export default defineComponent({
     
   },
   template: `
-<rck-btn v-if="isVisible" :btnType="btnType" @click="updateSupportStatus">{{btnText}}</rck-btn>
+<rck-btn v-if="isVisible" :class="className" :btnType="btnType" @click="updateSupportStatus">{{btnText}}</rck-btn>
 `
 });

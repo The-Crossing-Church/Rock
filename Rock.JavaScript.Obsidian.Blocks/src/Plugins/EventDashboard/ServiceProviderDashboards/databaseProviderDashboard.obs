@@ -367,6 +367,34 @@ export default defineComponent({
         }
       })
     },
+    updateSupportServiceFromGrid(statusKey: string, value: string, idKey: string) {
+      this.updateSupportStatus(idKey, statusKey, value)
+        .then((res) => {
+          console.log('success')
+          console.log(res)
+          if(res.isError) {
+            throw res.errorMessage
+          }
+          this.toast = {
+            message: res.data,
+            class: "toast-success show",
+            title: "Request Updated",
+            titleClass: "toast-header text-success",
+            iconClass: "fas fa-check-circle mr-1" 
+          }
+          if(this.selected.attributeValues) {
+            this.selected.attributeValues[statusKey] = value
+          }
+        }).catch((ex) => {
+          this.toast = {
+            message: ex,
+            class: "show",
+            title: "System Exception",
+            titleClass: "toast-header text-red",
+            iconClass: "fas fa-exclamation-triangle mr-1" 
+          }
+        })
+    },
     updateSupportService(statusKey: string, value: string) {
       if(this.selected) {
         this.updateSupportStatus(this.selected.idKey, statusKey, value)
@@ -484,10 +512,10 @@ export default defineComponent({
   },
   template: `
 <div class="card mb-2">
-  <tcc-table :openByDefault="true" option="Pending Confirmation" :events="viewModel.pending" :ministryAttr="ministryAttr" :resources="resources" :editCategories="editCategories" v-on:updatestatus="updateFromGridAction" v-on:selectitem="selectItem"></tcc-table>
+  <tcc-table :openByDefault="true" option="Pending Confirmation" :events="viewModel.pending" :ministryAttr="ministryAttr" :resources="resources" :editCategories="editCategories" v-on:updateSupportServiceFromGrid="updateSupportServiceFromGrid" v-on:selectitem="selectItem"></tcc-table>
 </div>
 <div class="card mb-2">
-  <tcc-table :openByDefault="false" option="Cancelled" :events="viewModel.cancelled" :ministryAttr="ministryAttr" :resources="resources" :editCategories="editCategories" v-on:updatestatus="updateFromGridAction" v-on:selectitem="selectItem"></tcc-table>
+  <tcc-table :openByDefault="false" option="Cancelled" :events="viewModel.cancelled" :ministryAttr="ministryAttr" :resources="resources" :editCategories="editCategories" v-on:updateSupportServiceFromGrid="updateSupportServiceFromGrid" v-on:selectitem="selectItem"></tcc-table>
 </div>
 <div class="card">
   <div style="display: flex; align-items: center;">
@@ -613,7 +641,7 @@ export default defineComponent({
         :sortValue="helper.getRequestStatusSortValue"
       >
         <template #format="{ row }">
-          <tcc-grid :request="row" v-on:updatestatus="updateFromGridAction" :editCategories="editCategories"></tcc-grid>
+          <tcc-grid :request="row" v-on:updateSupportServiceFromGrid="updateSupportServiceFromGrid" :editCategories="editCategories"></tcc-grid>
         </template>
       </rck-col>
     </rck-grid>

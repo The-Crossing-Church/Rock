@@ -182,6 +182,9 @@ export default defineComponent({
             return submitter[0].fullName
           }
         }
+      },
+      updateSupportService(statusKey: string, value: string, idKey: string){
+        this.$emit('updateSupportServiceFromGrid', statusKey, value, idKey)
       }
     },
     watch: {
@@ -307,7 +310,7 @@ export default defineComponent({
       visiblePriority="xs"
     >
       <template #format="{ row }">
-        <tcc-grid :request="row" :editCategories="editCategories" v-on:updatestatus="updateFromGridAction"></tcc-grid>
+        <tcc-grid :request="row" :editCategories="editCategories" v-on:updateSupportService="updateSupportService"></tcc-grid>
       </template>
     </rck-col>
   </rck-grid>
