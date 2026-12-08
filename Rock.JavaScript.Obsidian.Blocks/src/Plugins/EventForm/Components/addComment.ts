@@ -71,7 +71,7 @@ export default defineComponent({
     textMode="multiline"
     id="txtComment"
   ></rck-text>
-  <template #footer>
+  <template #customButtons>
     <rck-btn btnType="accent" @click="createComment" id="btnAddComment">
       <i class="mr-1 fa fa-comment-alt"></i>
       Add Comment
