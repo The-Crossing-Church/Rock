@@ -92,7 +92,7 @@ export default defineComponent({
       
     },
     template: `
-<div>
+<div v-if="needsCatering">
   <h4 class="text-accent">
     Childcare Catering Information
     <i v-if="sectionIsValid" class="fa fa-check-circle text-accent ml-2"></i>
