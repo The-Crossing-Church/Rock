@@ -7,7 +7,7 @@ import RockField from "@Obsidian/Controls/rockField.obs"
 import Panel from "@Obsidian/Controls/panel.obs"
 import AdditionalRegQuestions from "../../../EventForm/Components/additionalRegQuestions"
 import DiscountCodes from "../../../EventForm/Components/discountCodes"
-import RoomSetUp from "../../../EventForm/Components/roomSetUp"
+import RoomSetUp from "../../../EventForm/Components/additionalSetUp"
 import OpsInv from "../../../EventForm/Components/opsInventory"
 
 export default defineComponent({
@@ -24,9 +24,14 @@ export default defineComponent({
   props: {
     request: Object,
     detail: Object,
+    existing: Array,
     editCategories: Array,
     regAttrs: Array as PropType<AttributeBag[]>,
     discountAttrs: Array as PropType<AttributeBag[]>,
+    inventoryAttrs: Array as PropType<AttributeBag[]>,
+    locationSetUp: Array as PropType<any[]>,
+    inventoryList: Array as PropType<any[]>,
+    locations: Array,
   },
   setup() {
 
@@ -137,9 +142,23 @@ export default defineComponent({
           ></tcc-reg-questions>
         </template>
         <template v-else-if="av.attr.key == 'RoomSetUp'">
-          <tcc-setup></tcc-setup>
+          <tcc-setup
+            :e="detail"
+            :locations="locations"
+            :locationSetUp="locationSetUp"
+            :request="request"
+            :existing="existing"
+          ></tcc-setup>
         </template>
         <template v-else-if="av.attr.key == 'OpsInventory'">
+          <tcc-ops-inv 
+            :e="detail" 
+            :request="request" 
+            :originalRequest="request" 
+            :inventoryList="inventoryList" 
+            :inventoryAttrs="inventoryAttrs"
+            :existing="existing"
+          ></tcc-ops-inv>
         </template>
         <rck-field
           v-else

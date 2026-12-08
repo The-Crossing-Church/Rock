@@ -121,6 +121,24 @@ namespace Rock.Blocks.Plugins.EventDashboard.ServiceProviderDashboards
                     var locs = new DefinedValueService( rockContext ).Queryable().Where( dv => dv.DefinedTypeId == locationDT.Id ).ToList();
                     locs.LoadAttributes();
                     viewModel.locations = locs;
+
+                    string templateIdVal;
+                    int templateid;
+                    var setUpAttr = viewModel.locations.First().Attributes["StandardSetUp"];
+                    setUpAttr.ConfigurationValues.TryGetValue( "attributematrixtemplate", out templateIdVal );
+                    if ( !String.IsNullOrEmpty( templateIdVal ) )
+                    {
+                        if ( Int32.TryParse( templateIdVal, out templateid ) )
+                        {
+                            var guids = viewModel.locations.Select( l => l.AttributeValues["StandardSetUp"].Value ).ToList();
+                            AttributeMatrixService am_svc = new AttributeMatrixService( rockContext );
+                            var ams = am_svc.Queryable().Where( am => am.AttributeMatrixTemplateId == templateid && guids.Contains( am.Guid.ToString() ) );
+                            var amis = ams.SelectMany( am => am.AttributeMatrixItems ).ToList();
+                            amis.LoadAttributes();
+                            viewModel.locationSetupMatrix = ams.ToList();
+                            viewModel.locationSetupMatrixItem = amis.ToList();
+                        }
+                    }
                 }
                 if ( Guid.TryParse( GetAttributeValue( AttributeKeyBase.MinistryList ), out ministryGuid ) )
                 {
@@ -229,11 +247,46 @@ namespace Rock.Blocks.Plugins.EventDashboard.ServiceProviderDashboards
         /// <param name="id">The request to modify</param>
         /// <returns></returns>
         [BlockAction]
-        public BlockActionResult EditRequest( string id )
+        public BlockActionResult EditRequest( string id, ContentChannelItemBag viewModel, List<ContentChannelItemBag> events )
         {
             try
             {
-                return ActionOk();
+                SetProperties();
+                var p = GetCurrentPerson();
+                RockContext rockContext = new RockContext();
+                ContentChannelItemService cci_svc = new ContentChannelItemService( rockContext );
+                ContentChannelItemAssociationService ccia_svc = new ContentChannelItemAssociationService( rockContext );
+                ContentChannelItem item = cci_svc.Get( id );
+                List<ContentChannelItem> details = item.ChildItems.Where( ci => ci.ChildContentChannelItem.ContentChannelId == EventDetailsContentChannelId ).Select( ci => ci.ChildContentChannelItem ).ToList();
+                List<string> editCategoryNames = EditCategories.Select( cat => cat.Name ).ToList();
+
+                ContentChannelItem changes = FromViewModel( viewModel, false, rockContext );
+
+                //Update that our admin has made a change to this request
+                item.ModifiedByPersonAliasId = p.PrimaryAliasId;
+                item.ModifiedDateTime = RockDateTime.Now;
+
+                //Limit to the Attributes the SSP has access to edit so they cannot approve/deny changes to another service
+                Helper.LoadAttributes( item, rockContext, EditableAttributes );
+                foreach ( var attr in item.Attributes )
+                {
+                    item.SetAttributeValue( attr.Key, changes.GetAttributeValue( attr.Key ) );
+                }
+                item.SaveAttributeValues();
+
+                for ( var i = 0; i < details.Count(); i++ )
+                {
+                    ContentChannelItem detailChanges = FromViewModel( events[i], false, rockContext );
+                    Helper.LoadAttributes( details[i], rockContext, EditableAttributes );
+
+                    foreach ( var attr in details[i].Attributes )
+                    {
+                        details[i].SetAttributeValue( attr.Key, detailChanges.GetAttributeValue( attr.Key ) );
+                    }
+                    details[i].SaveAttributeValues();
+                }
+
+                return ActionOk( item.Title + " has been updated." );
             }
             catch ( Exception ex )
             {
@@ -706,6 +759,7 @@ namespace Rock.Blocks.Plugins.EventDashboard.ServiceProviderDashboards
                     .GroupBy( av => av.EntityId )
                     .Where( grp => grp.Count() == serviceStatusAttrIds.Count )
                     .Select( grp => grp.Key );
+                var x = completedProcessing.ToList();
                 items = items.Where( i => !completedProcessing.Contains( i.Id ) );
             }
             else if ( option != SSPDashboardOption.All )
@@ -949,6 +1003,43 @@ namespace Rock.Blocks.Plugins.EventDashboard.ServiceProviderDashboards
 
         }
 
+        private ContentChannelItem FromViewModel( ContentChannelItemBag viewModel, bool forceContext = false, RockContext context = null )
+        {
+            Rock.Model.Person p = GetCurrentPerson();
+            ContentChannelItem item = new ContentChannelItem()
+            {
+                ContentChannelId = viewModel.ContentChannelId,
+                ContentChannelTypeId = viewModel.ContentChannelTypeId
+            };
+            if ( !String.IsNullOrEmpty( viewModel.IdKey ) )
+            {
+                if ( ( viewModel.AttributeValues.ContainsKey( "RequestStatus" ) && ( viewModel.AttributeValues["RequestStatus"] == "Submitted" || viewModel.AttributeValues["RequestStatus"] == "In Progress" || viewModel.AttributeValues["RequestStatus"] == "Draft" ) ) || forceContext )
+                {
+                    item = new ContentChannelItemService( context ).Get( viewModel.IdKey );
+                }
+                else
+                {
+                    item = new ContentChannelItemService( new RockContext() ).Get( viewModel.IdKey );
+                }
+            }
+            item.LoadAttributes();
+            item.Title = viewModel.Title;
+            string dateKey = GetAttributeValue( "EventDate" );
+            foreach ( KeyValuePair<string, string> av in viewModel.AttributeValues )
+            {
+                if ( av.Key == dateKey )
+                {
+                    item.SetAttributeValue( av.Key, av.Value );
+                }
+                else
+                {
+                    item.SetPublicAttributeValue( av.Key, av.Value, null, false );
+                }
+            }
+
+            return item;
+        }
+
         /// <summary>
         /// Method to verify the permissions the current person has for this request
         /// </summary>
@@ -1156,6 +1247,8 @@ namespace Rock.Blocks.Plugins.EventDashboard.ServiceProviderDashboards
             public List<DefinedValue> locations { get; set; }
             public List<DefinedValue> ministries { get; set; }
             public List<DefinedValue> budgetLines { get; set; }
+            public List<AttributeMatrix> locationSetupMatrix { get; set; }
+            public List<AttributeMatrixItem> locationSetupMatrixItem { get; set; }
             public List<Category> editCategories { get; set; }
             public List<Category> viewCategories { get; set; }
         }

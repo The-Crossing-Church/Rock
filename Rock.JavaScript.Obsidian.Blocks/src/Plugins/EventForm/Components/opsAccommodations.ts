@@ -53,8 +53,8 @@ export default defineComponent({
   },
   props: {
     e: {
-        type: Object as PropType<ContentChannelItemBag>,
-        required: false
+      type: Object as PropType<ContentChannelItemBag>,
+      required: false
     },
     locations: Array,
     locationSetUp: Array as PropType<any[]>,

@@ -37,8 +37,8 @@ export default defineComponent({
   },
   props: {
     e: {
-        type: Object as PropType<ContentChannelItemBag>,
-        required: false
+      type: Object as PropType<ContentChannelItemBag>,
+      required: false
     },
     request: Object as PropType<ContentChannelItemBag>,
     originalRequest: Object as PropType<ContentChannelItemBag>,
@@ -190,7 +190,8 @@ export default defineComponent({
           }
         })
       })
-      this.inventory?.forEach(l => {
+      this.inventory?.forEach(itm => {
+        let l = JSON.parse(JSON.stringify(itm))
         let idx = -1
         inv.forEach((i, x) => {
           if (i.Type == l.type) {

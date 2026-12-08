@@ -23,7 +23,7 @@ import RockField from "@Obsidian/Controls/rockField.obs"
 import DateRangePicker from "@Obsidian/Controls/dateRangePicker.obs"
 import SupportServiceButton from "./Components/supportServiceButton"
 import PartialApproval from "./Components/partialApproval"
-import EditDetails from "./Components/editModal"
+import EditModal from "./Components/editModal"
 
 const store = useStore()
 
@@ -44,7 +44,7 @@ export default defineComponent({
     "tcc-table": SSPTable,
     "tcc-grid": GridAction,
     "tcc-details": Details,
-    "tcc-edit": EditDetails,
+    "tcc-edit": EditModal,
     "tcc-comments": Comments,
     "tcc-partial": PartialApproval,
     "tcc-ssp-btn": SupportServiceButton
@@ -52,6 +52,9 @@ export default defineComponent({
   setup() {
     const invokeBlockAction = useInvokeBlockAction();
     const viewModel = useConfigurationValues<DatabaseProviderBlockViewModel | null>();
+    viewModel?.locationSetupMatrix?.forEach((l: any) => {
+      l.matrixItems = viewModel.locationSetupMatrixItem.filter((mi: any) => { return mi.attributeMatrixId == l.id })
+    })
 
     const filterRequests: (option: string, filters: any) => Promise<any> = async (option, filters) => {
       const response = await invokeBlockAction("FilterRequests", { opt: option, filters: filters });
@@ -67,6 +70,15 @@ export default defineComponent({
         return response
     };
     provide("loadDetails", loadDetails);
+
+    /** A method to load other requests on the same date as the selected request */
+    const loadExisting: (id: string | null | undefined) => Promise<any> = async (id) => {
+        const response = await invokeBlockAction("LoadExistingOnDate", {
+            id: id
+        });
+        return response
+    };
+    provide("loadExisting", loadExisting);
 
     /** A method to update a request's support service status */
     const updateSupportStatus: (id: string | null | undefined, statusKey: string | null | undefined, value: string | null | undefined) => Promise<any> = async (id, statusKey, value) => {
@@ -95,6 +107,15 @@ export default defineComponent({
       }
     provide("partialApproval", completePartialApproval);
 
+    /** A method to edit the details of a request */
+    const editRequest: (id: string | null | undefined, request: any, events: any[]) => Promise<any> = async (id, request, events) => {
+        const response = await invokeBlockAction("EditRequest", {
+          id: id, viewModel: request, events: events
+        });
+        return response
+      }
+    provide("editRequest", editRequest);
+
     let defaultFilters = {
       title: "",
       statuses: [ "Confirmed", "Pending Confirmation" ],
@@ -113,9 +134,11 @@ export default defineComponent({
       viewModel,
       filterRequests,
       loadDetails,
+      loadExisting,
       defaultFilters,
       updateSupportStatus,
       completePartialApproval,
+      editRequest,
       addComment
     }
   },
@@ -129,6 +152,7 @@ export default defineComponent({
       dateValueFilter: dateValueFilter,
       pickExistingValueFilter: pickExistingValueFilter,
       selected: {} as ContentChannelItemBag,
+      existing: [] as any[],
       sections: [] as any,
       editCategories: [] as any,
       categoriesWithChanges: [] as any,
@@ -489,10 +513,71 @@ export default defineComponent({
           }
         }
       })
+    },
+    save() {
+      if(this.selected){
+        let el = document.getElementById('updateProgress')
+        if(el) {
+          el.style.display = 'block'
+        }
+        let req = this.selected as any
+        this.editRequest(this.selected.idKey, this.selected, req.childItems )
+        .then((res) => {
+          if(res.isSuccess) {
+            if(res.data) {
+              this.toast = {
+                message: res.data,
+                class: "toast-success show",
+                title: "Request Updated",
+                titleClass: "toast-header text-success",
+                iconClass: "fas fa-check-circle mr-1" 
+              }
+              this.selectItem({ idKey: this.selected?.idKey })
+            }
+          } else if (res.isError) {
+            this.toast = {
+              message: res.errorMessage,
+              class: "show",
+              title: "System Exception",
+              titleClass: "toast-header text-red",
+              iconClass: "fas fa-exclamation-triangle mr-1" 
+            }
+          }
+        }).catch((ex) => {
+          this.toast = {
+            message: ex.message,
+            class: "show",
+            title: "System Exception",
+            titleClass: "toast-header text-red",
+            iconClass: "fas fa-exclamation-triangle mr-1" 
+          }
+        }).finally(() => {
+          this.editModal = false
+          if(el) {
+            el.style.display = 'none'
+          }
+        })
+      }
     }
   },
   watch: {
-    
+    editModal(val) {
+      if(val) {
+        this.loadExisting(this.selected.idKey)
+        .then((res) => {
+          if(res.data?.existing) {
+            this.existing = res.data
+            if(res.data.details) {
+              this.existing.forEach((e: any) => {
+                e.childItems = res.data.details.filter((d: any) => { return d.contentChannelItemId == e.id })
+              })
+            }
+          }
+        }).catch((ex) => {
+
+        })
+      }
+    }
   },
   mounted() {
     this.resetFilters()
@@ -723,14 +808,17 @@ export default defineComponent({
 </rck-modal>
 
 <rck-modal v-model="editModal" width="80%" isCloseButtonHidden cancelText="" clickBackdropToClose modalWrapperClasses="modal-no-header">
-  <h4>Edit: {{selected.title}}</h4>
   <tcc-edit
     :request="selected" 
+    :existing="existing"
     :editCategories="editCategories"
     :regAttrs="viewModel.reqQuestionAttrs"
     :discountAttrs="viewModel.discountCodeAttrs"
+    :inventoryAttrs="viewModel.opsInventoryAttrs"
+    :locationSetUp="viewModel.locationSetupMatrix"
+    :inventoryList="viewModel.inventory"
+    :locations="viewModel.locations"
   ></tcc-edit>
-  
   <template #customButtons>
     <rck-btn btnType="accent" @click="save">
       <i class="mr-1 ti ti-device-floppy"></i>

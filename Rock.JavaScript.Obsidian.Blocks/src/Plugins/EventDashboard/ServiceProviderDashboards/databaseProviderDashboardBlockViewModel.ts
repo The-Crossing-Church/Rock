@@ -1,7 +1,8 @@
 import { ContentChannelItemBag } from "../../ViewModels/contentChannelItemBag"
 import { DefinedValueBag } from "../../ViewModels/definedValueBag"
+import { AttributeMatrixBag } from "../../ViewModels/attributeMatrixBag"
+import { AttributeMatrixItemBag } from "../../ViewModels/attributeMatrixItemBag"
 import { AttributeBag } from "../../ViewModels/attributeBag"
-import { PersonBag } from "../../ViewModels/personBag"
 
 export type DatabaseProviderBlockViewModel = {
     CCId: number;
@@ -9,6 +10,8 @@ export type DatabaseProviderBlockViewModel = {
     pending: ContentChannelItemBag[];
     cancelled: ContentChannelItemBag[];
     locations: DefinedValueBag[];
+    locationSetupMatrix: AttributeMatrixBag[];
+    locationSetupMatrixItem: AttributeMatrixItemBag[];
     ministries: DefinedValueBag[];
     budgetLines: DefinedValueBag[];
     drinks: DefinedValueBag[];

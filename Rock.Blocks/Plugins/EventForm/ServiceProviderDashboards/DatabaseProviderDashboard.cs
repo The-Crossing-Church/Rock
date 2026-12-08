@@ -30,6 +30,7 @@ namespace Rock.Blocks.Plugins.EventDashboard.ServiceProviderDashboards
 
     [IntegerField( "Discount Code Matrix Id", key: AttributeKey.DiscountCodeMatrixId, category: "Attributes", required: true, order: 0 )]
     [IntegerField( "Additional Registration Questions Matrix Id", key: AttributeKey.AdditionalRegQuestionsMatrixId, category: "Attributes", required: true, order: 1 )]
+    [IntegerField( "Ops Inventory Code Matrix Id", key: AttributeKey.OpsInventoryMatrix, category: "Attributes", required: true, order: 2 )]
     #endregion
 
     public class DatabaseProviderDashboard : ServiceProviderDashboard
@@ -48,6 +49,7 @@ namespace Rock.Blocks.Plugins.EventDashboard.ServiceProviderDashboards
 
             public const string DiscountCodeMatrixId = "DiscountCodeMatrixId";
             public const string AdditionalRegQuestionsMatrixId = "AdditionalRegQuestionsMatrixId";
+            public const string OpsInventoryMatrix = "OpsInventoryMatrix";
         }
         #endregion
 
@@ -108,6 +110,11 @@ namespace Rock.Blocks.Plugins.EventDashboard.ServiceProviderDashboards
                 {
                     viewModel.reqQuestionAttrs = AttributeCache.GetByEntityTypeQualifier( 483, "AttributeMatrixTemplateId", matrixId, true ).Select( a => PluginHelper.GetCommonAttributeEntityBag( a ) ).ToList();
                 }
+                matrixId = GetAttributeValue( AttributeKey.OpsInventoryMatrix );
+                if ( !String.IsNullOrEmpty( matrixId ) )
+                {
+                    viewModel.opsInventoryAttrs = AttributeCache.GetByEntityTypeQualifier( 483, "AttributeMatrixTemplateId", matrixId, true ).Select( a => PluginHelper.GetCommonAttributeEntityBag( a ) ).ToList();
+                }
 
                 //viewModel.pending = LoadRequestsByStatus( SSPDashboardOption.PendingConfirmation );
                 //viewModel.cancelled = LoadRequestsByStatus( SSPDashboardOption.Cancelled );
@@ -136,6 +143,61 @@ namespace Rock.Blocks.Plugins.EventDashboard.ServiceProviderDashboards
                 {
                     return ActionOk( LoadRequests( filters ) );
                 }
+            }
+            catch ( Exception ex )
+            {
+                return ActionBadRequest( ex.Message );
+            }
+        }
+
+        [BlockAction]
+        public BlockActionResult LoadExistingOnDate( string id )
+        {
+            try
+            {
+                SetProperties();
+                RockContext rockContext = new RockContext();
+                ContentChannelItemService cci_svc = new ContentChannelItemService( rockContext );
+                ContentChannelItemAssociationService ccia_svc = new ContentChannelItemAssociationService( rockContext );
+                AttributeValueService av_svc = new AttributeValueService( rockContext );
+                ContentChannelItem item = cci_svc.Get( id );
+                item.LoadAttributes();
+
+                var datesAttr = item.Attributes["EventDates"];
+                var statusAttr = item.Attributes["RequestStatus"];
+                List<string> requestDates = item.GetAttributeValue( "EventDates" ).Split( ',' ).Select( s => s.Trim() ).ToList();
+                List<int> requestsOnDate = new List<int>();
+                var dates = av_svc.Queryable().Where( av => av.AttributeId == datesAttr.Id ).ToList();
+                for ( int i = 0; i < requestDates.Count(); i++ )
+                {
+                    var requests = dates.Where( av => av.Value.Contains( requestDates[i] ) ).Select( av => av.EntityId.Value ).ToList();
+                    requestsOnDate.AddRange( requests );
+                }
+
+                var validRequests = av_svc.Queryable().Where( av => av.AttributeId == statusAttr.Id && requestsOnDate.Contains( av.EntityId.Value ) && ( av.Value == "In Progress" || av.Value == "Pending Confirmation" || av.Value == "Confirmed" || av.Value == "Pending Changes" || av.Value == "Proposed Changes Denied" || av.Value == "Changes Accepted by User" ) );
+
+                var existing = cci_svc.Queryable().Where( cci => cci.ContentChannelId == EventContentChannelId )
+                    .Join( validRequests,
+                        cci => cci.Id,
+                        av => av.EntityId,
+                        ( cci, av ) => cci
+                    ).ToList();
+
+                var existingEvents = existing.Select( cci =>
+                {
+                    //Only Load Attributes Visible to the Provider
+                    Rock.Attribute.Helper.LoadAttributes( cci, rockContext, VisibleAttributes );
+                    return cci;
+                } ).ToList();
+
+                var existingDetails = existing.SelectMany( cci => cci.ChildItems.Where( ccia => ccia.ChildContentChannelItem.ContentChannelId == EventDetailsContentChannelId ) ).ToList().Select( ccia =>
+                {
+                    //Only Load Attributes Visible to the Provider
+                    Rock.Attribute.Helper.LoadAttributes( ccia.ChildContentChannelItem, rockContext, VisibleAttributes );
+                    return ccia;
+                } );
+
+                return ActionOk( new { existing = existingEvents, details = existingDetails } );
             }
             catch ( Exception ex )
             {
@@ -190,12 +252,15 @@ namespace Rock.Blocks.Plugins.EventDashboard.ServiceProviderDashboards
                 this.ministries = baseViewModal.ministries;
                 this.editCategories = baseViewModal.editCategories;
                 this.viewCategories = baseViewModal.viewCategories;
+                this.locationSetupMatrix = baseViewModal.locationSetupMatrix;
+                this.locationSetupMatrixItem = baseViewModal.locationSetupMatrixItem;
             }
 
             public List<DefinedValue> drinks { get; set; }
             public List<DefinedValue> inventory { get; set; }
             public List<AttributeBag> discountCodeAttrs { get; set; }
             public List<AttributeBag> reqQuestionAttrs { get; set; }
+            public List<AttributeBag> opsInventoryAttrs { get; set; }
         }
         #endregion
     }
