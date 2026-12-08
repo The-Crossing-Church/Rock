@@ -672,16 +672,18 @@ const rules = {
 
       if (request.attributeValues.RequestStatus == 'Submitted' || request.attributeValues.RequestStatus == 'In Progress'){
         helper.sectionInfo.forEach(section => {
-          if(request.attributeValues && section.attr) {
-            if(invalidSections.includes(section.section)) {
+          if(request.attributeValues && section.attr && section.status) {
+            if(invalidSections.includes(section.section) && readonlySections.includes(section.section) && request.attributeValues[section.status] != '1') {
+              console.log('SSP Status for Invalid Section ' + section.section, request.attributeValues[section.status])
               request.attributeValues[section.attr] = 'False'
             }
           }
         })
         events.forEach((e: any, idx: number) => {
           helper.sectionInfo.forEach(section => {
-            if(e.attributeValues && section.occ_attr) {
-              if(detailInvalidSections[idx].invalidSections.includes(section.section)) {
+            if(e.attributeValues && section.occ_attr && section.status && request.attributeValues) {
+              if(detailInvalidSections[idx].invalidSections.includes(section.section) && detailReadonlySections[idx].readonlySections.includes(section.section) && request.attributeValues[section.status] != '1') {
+                console.log('SSP Status for Invalid Section ' + section.section, request.attributeValues[section.status])
                 e.attributeValues[section.attr] = 'False'
               }
             }
