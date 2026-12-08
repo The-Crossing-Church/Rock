@@ -1562,7 +1562,7 @@ namespace Rock.Blocks.Plugins.EventForm
             {
                 sspsNeedingNotifications.AddRange( SupportServices.Where( rm => rm.Value == modifiedSections[i].section ) );
             }
-            //TODO: Group By Dashboard Links
+            //TODO Cooksey: Group By Dashboard Links
             List<DefinedValue> roles = sspsNeedingNotifications;
 
             //Notify SSPs
@@ -1584,6 +1584,10 @@ namespace Rock.Blocks.Plugins.EventForm
                 Page dashboard = new PageService( new RockContext() ).Get( roleDetails.GetAttributeValue( "DashboardPage" ).AsGuid() );
                 Web.PageReference pageReference = new Rock.Web.PageReference( dashboard.Id );
                 url = pageReference.BuildRouteURL( queryParams );
+                if ( String.IsNullOrEmpty( url ) )
+                {
+                    url = pageReference.Route;
+                }
 
                 message = "<p>" + p.FullName + " is requesting changes to your support service on their request, " + item.Title + "</p>" +
                     "<p>The status of the following support services have been changed back to Pending and are waiting for your review.</p>" +
