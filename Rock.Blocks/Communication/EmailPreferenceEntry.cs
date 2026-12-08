@@ -1452,6 +1452,15 @@ namespace Rock.Blocks.Communication
         {
             var personId = person.Id;
 
+            // [Crossing Custom Code] Communications sent by the segments block store their communication list(s) in
+            // attributes instead of ListGroupId. If present, unsubscribe from those list(s).
+            var segmentUnsubscribeTarget = GetSegmentCommunicationListUnsubscribeTarget( person, communication );
+            if ( segmentUnsubscribeTarget != null )
+            {
+                return segmentUnsubscribeTarget;
+            }
+            // [End Custom Code]
+
             if ( communication?.ListGroupId.HasValue == true )
             {
                 // Unsubscribe from a specific communication list.
@@ -1586,6 +1595,95 @@ namespace Rock.Blocks.Communication
             }
         }
 
+        // [Crossing Custom Code]
+        /// <summary>
+        /// Gets the unsubscribe target for a <see cref="Model.Communication"/> sent by The Crossing's segments block,
+        /// which stores the targeted communication list(s) in the "CommunicationList" and "ParentCommunicationList"
+        /// attributes rather than in <see cref="Model.Communication.ListGroupId"/>.
+        /// </summary>
+        /// <param name="person">The <see cref="Person"/> who received the <see cref="Model.Communication"/>.</param>
+        /// <param name="communication">The <see cref="Model.Communication"/> they received.</param>
+        /// <returns>
+        /// An object describing a <see cref="UnsubscribeLevel.CommunicationList"/> unsubscribe from the segment's
+        /// list(s), or <see langword="null"/> if the communication doesn't reference any existing communication lists.
+        /// </returns>
+        private UnsubscribeTarget GetSegmentCommunicationListUnsubscribeTarget( Person person, Model.Communication communication )
+        {
+            if ( communication == null )
+            {
+                return null;
+            }
+
+            communication.LoadAttributes( RockContext );
+
+            // The "CommunicationList" list comes first, so it's the one shown to the person and passed to the workflow.
+            var communicationListGuids = new[] { "CommunicationList", "ParentCommunicationList" }
+                .Select( key => communication.GetAttributeValue( key ).AsGuidOrNull() )
+                .Where( guid => guid.HasValue )
+                .Select( guid => guid.Value )
+                .Distinct()
+                .ToList();
+
+            if ( !communicationListGuids.Any() )
+            {
+                return null;
+            }
+
+            var groupService = new GroupService( RockContext );
+
+            var communicationListIdsByGuid = groupService
+                .GetByGuids( communicationListGuids )
+                .IsCommunicationList()
+                .Select( g => new { g.Guid, g.Id } )
+                .ToDictionary( g => g.Guid, g => g.Id );
+
+            var communicationListIds = communicationListGuids
+                .Where( guid => communicationListIdsByGuid.ContainsKey( guid ) )
+                .Select( guid => communicationListIdsByGuid[guid] )
+                .ToList();
+
+            if ( !communicationListIds.Any() )
+            {
+                return null;
+            }
+
+            var communicationList = groupService.Get( communicationListIds.First() );
+            communicationList.LoadAttributes( RockContext );
+
+            var communicationListName = communicationList.GetAttributeValue( AttributeKey.PublicName );
+            if ( communicationListName.IsNullOrWhiteSpace() )
+            {
+                communicationListName = communicationList.Name;
+            }
+
+            // Only a member that isn't already inactive can be unsubscribed (see PersonService.UnsubscribeFromEmail()).
+            var personId = person.Id;
+            var isActiveListMember = groupService
+                .GetByIds( communicationListIds )
+                .IsCommunicationList()
+                .SelectMany( cl => cl.Members )
+                .Any( m =>
+                    m.PersonId == personId
+                    && m.GroupMemberStatus != GroupMemberStatus.Inactive
+                );
+
+            return new UnsubscribeTarget
+            {
+                Level = UnsubscribeLevel.CommunicationList,
+                IsAlreadyUnsubscribed = !isActiveListMember,
+                CommunicationListId = communicationList.Id,
+                CommunicationListIds = communicationListIds,
+                CommunicationChannel = new CommunicationChannel { Name = communicationListName },
+                ChannelBag = new CommunicationChannelBag
+                {
+                    IdKey = communicationList.IdKey,
+                    CommunicationChannelType = CommunicationChannelType.List,
+                    Name = communicationListName
+                }
+            };
+        }
+        // [End Custom Code]
+
         /// <summary>
         /// Determines whether this person's <see cref="CommunicationRecipient"/> record for the specified
         /// <see cref="Model.Communication"/> says they unsubscribed at the specified level.
@@ -1633,7 +1731,12 @@ namespace Rock.Blocks.Communication
             if ( unsubscribeTarget.Level == UnsubscribeLevel.CommunicationList )
             {
                 // Unsubscribe from a specific communication list.
-                personService.UnsubscribeFromEmail( person, GetCommunicationListQuery( unsubscribeTarget.CommunicationListId.Value ) );
+                // [Crossing Custom Code] Segment communications can target more than one communication list.
+                var communicationListsQuery = unsubscribeTarget.CommunicationListIds?.Any() == true
+                    ? new GroupService( RockContext ).GetByIds( unsubscribeTarget.CommunicationListIds ).IsCommunicationList()
+                    : GetCommunicationListQuery( unsubscribeTarget.CommunicationListId.Value );
+                personService.UnsubscribeFromEmail( person, communicationListsQuery );
+                // [End Custom Code]
 
                 // Only start the workflow if the person was actually an active member of the list, so repeat
                 // requests don't start it again.
@@ -2629,6 +2732,15 @@ namespace Rock.Blocks.Communication
             /// if <see cref="Level"/> is <see cref="UnsubscribeLevel.CommunicationList"/>.
             /// </summary>
             public int? CommunicationListId { get; set; }
+
+            // [Crossing Custom Code]
+            /// <summary>
+            /// Gets or sets the identifiers of all communication list <see cref="Model.Group"/>s to unsubscribe from,
+            /// when a segment communication targets more than one list. When set, this takes precedence over
+            /// <see cref="CommunicationListId"/> for the unsubscribe itself.
+            /// </summary>
+            public List<int> CommunicationListIds { get; set; }
+            // [End Custom Code]
 
             /// <summary>
             /// Gets or sets the identifier of the <see cref="CommunicationFlow"/> to unsubscribe from, if
