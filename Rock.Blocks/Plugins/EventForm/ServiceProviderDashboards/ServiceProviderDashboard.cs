@@ -229,7 +229,13 @@ namespace Rock.Blocks.Plugins.EventDashboard.ServiceProviderDashboards
                     }
                 }
 
-                response.comments = item.ChildItems.Where( i => i.ChildContentChannelItem.ContentChannelId == EventCommentsContentChannelId ).Select( ci => new Comment { comment = PluginHelper.GetCommonContentChannelItemEntityBag( ci.ChildContentChannelItem ), createdBy = ci.ChildContentChannelItem.CreatedByPersonName } ).ToList();
+                response.comments = item.ChildItems.Where( i => i.ChildContentChannelItem.ContentChannelId == EventCommentsContentChannelId ).Select( ci =>
+                {
+                    var comment = new Comment { comment = PluginHelper.GetCommonContentChannelItemEntityBag( ci.ChildContentChannelItem ), createdBy = ci.ChildContentChannelItem.CreatedByPersonName };
+                    ci.ChildContentChannelItem.LoadAttributes();
+                    comment.comment.LoadAttributesAndValuesForPublicEdit( ci.ChildContentChannelItem, RequestContext.CurrentPerson );
+                    return comment;
+                } ).ToList();
                 response.createdBy = PluginHelper.GetCommonPersonEntityBag( item.CreatedByPersonAlias.Person );
                 response.modifiedBy = PluginHelper.GetCommonPersonEntityBag( item.ModifiedByPersonAlias.Person );
 

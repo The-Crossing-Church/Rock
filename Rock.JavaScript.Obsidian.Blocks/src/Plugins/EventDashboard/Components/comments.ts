@@ -59,7 +59,7 @@ export default defineComponent({
         }
       } 
       if (this.role != "Admin") {
-        options.push({ text: "The OPS Events Director", value: "Admin" })
+        options.push({ text: "The OPS Manager (Kaelyn)", value: "Admin" })
       }
 
       if(this.request?.attributeValues) {
