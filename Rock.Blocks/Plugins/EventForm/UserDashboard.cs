@@ -290,7 +290,7 @@ namespace Rock.Blocks.Plugins.EventDashboard
             {
                 var comment = new Comment { comment = EventFormHelper.GetCommonContentChannelItemEntityBag( ci.ChildContentChannelItem ), createdBy = ci.ChildContentChannelItem.CreatedByPersonName };
                 ci.ChildContentChannelItem.LoadAttributes();
-                comment.comment.LoadAttributesAndValuesForPublicEdit( ci.ChildContentChannelItem, RequestContext.CurrentPerson );
+                comment.comment.LoadAttributesAndValuesForPublicView( ci.ChildContentChannelItem, RequestContext.CurrentPerson );
                 return comment;
             } ).ToList();
             response.createdBy = EventFormHelper.GetCommonPersonEntityBag( item.CreatedByPersonAlias.Person );
@@ -1253,31 +1253,62 @@ namespace Rock.Blocks.Plugins.EventDashboard
             RockContext context = new RockContext();
             Person p = GetCurrentPerson();
             GlobalAttributesCache attributesCache = GlobalAttributesCache.Get();
+
+
+            EventFormShared helper = new EventFormShared();
+            List<SectionMap> relevantSections = new List<SectionMap>();
+            item.LoadAttributes();
+            for ( int i = 0; i < helper.SectionMappings.Count(); i++ )
+            {
+                SectionMap section = helper.SectionMappings[i];
+                if ( !String.IsNullOrEmpty( section.attr ) && item.GetAttributeValue( section.attr ) == "True" )
+                {
+                    //Service is Requested
+                    if ( !String.IsNullOrEmpty( section.status ) )
+                    {
+                        int? svc_status = item.GetAttributeValue( section.status ).AsIntegerOrNull();
+                        if ( svc_status.HasValue && svc_status > 0 )
+                        {
+                            relevantSections.Add( section );
+                        }
+                    }
+                }
+            }
+            List<string> sections = relevantSections.Select( s => s.section ).ToList();
+            var roles = SupportServices.Where( dv => sections.Contains( dv.Value ) ).ToList();
+
             string url;
             string baseUrl = attributesCache.GetValue( "InternalApplicationRoot" );
             Dictionary<string, string> queryParams = new Dictionary<string, string>();
-            url = this.GetLinkedPageUrl( AttributeKey.AdminDashboard, queryParams );
             string subject = p.FullName + " Has Changed the Status of " + item.Title;
-            string message = "<p>This request has been marked: " + status + ".</p><br/>" +
-                "<p style='width: 100%; text-align: center;'><a href = '" + baseUrl + url.Substring( 1 ) + "?Id=" + item.Id + "' style = 'background-color: rgb(5,69,87); color: #fff; font-weight: bold; font-size: 16px; padding: 15px;' > Open Request </a></p>";
-            message += "<p style='color: #347689; text-align: center; margin-top: 12px;'><i>Replies to this email will not be received. Open your event request to communicate with the Event Admin.</i></p>";
             var header = attributesCache.GetValue( "EmailHeader" );
             var footer = attributesCache.GetValue( "EmailFooter" );
-            message = header + message + footer;
-            RockEmailMessage email = new RockEmailMessage();
-            var users = EventFormShared.GetAdminUsers( GetAttributeValue( AttributeKey.EventAdminRole ) );
-            users.Remove( p );
-            for ( int i = 0; i < users.Count(); i++ )
+
+            for ( int i = 0; i < roles.Count; i++ )
             {
-                RockEmailMessageRecipient recipient = new RockEmailMessageRecipient( users[i], new Dictionary<string, object>() );
-                email.AddRecipient( recipient );
+                var roleDetails = roles[i];
+                Page dashboard = new PageService( new RockContext() ).Get( roleDetails.GetAttributeValue( "DashboardPage" ).AsGuid() );
+                Web.PageReference pageReference = new Rock.Web.PageReference( dashboard.Id );
+                url = pageReference.BuildRouteURL( queryParams );
+                if ( String.IsNullOrEmpty( url ) )
+                {
+                    url = pageReference.Route;
+                }
+
+                string message = "<p>This request has been marked: " + status + ".</p><br/>" +
+                    "<p style='width: 100%; text-align: center;'><a href = '" + baseUrl + url.Substring( 1 ) + "?Id=" + item.Id + "' style = 'background-color: rgb(5,69,87); color: #fff; font-weight: bold; font-size: 16px; padding: 15px;' > Open Request </a></p>";
+                message += "<p style='color: #347689; text-align: center; margin-top: 12px;'><i>Replies to this email will not be received. Open your event request to communicate with the Event Admin.</i></p>";
+
+                message = header + message + footer;
+
+                List<Person> users = helper.GetAdminUsers( roleDetails.GetAttributeValue( "SecurityRole" ).AsGuid().ToString() ).Where( u => u.Id != p.Id ).ToList();
+                users.Remove( p );
+
+                if ( users.Count() > 0 )
+                {
+                    helper.SendNotification( subject, message, users );
+                }
             }
-            email.Subject = subject;
-            email.Message = message;
-            email.FromEmail = "system@thecrossingchurch.com";
-            email.FromName = "The Crossing System";
-            email.CreateCommunicationRecord = true;
-            var output = email.Send();
         }
 
         /// <summary>
