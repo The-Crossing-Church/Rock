@@ -8,6 +8,7 @@ using Rock.Blocks.Plugins.ViewModels;
 using Rock.Communication;
 using Rock.Data;
 using Rock.Model;
+using Rock.Web;
 using Rock.Web.Cache;
 
 namespace Rock.Blocks.Plugins.EventForm
@@ -842,7 +843,7 @@ namespace Rock.Blocks.Plugins.EventForm
         }
 
         /// <summary>
-        /// Methos to get the OPS Event Directors
+        /// Method to get the OPS Event Directors
         /// </summary>
         /// <param name="eventAdminRole">The block attribute value for the security role</param>
         /// <returns></returns>
@@ -858,6 +859,37 @@ namespace Rock.Blocks.Plugins.EventForm
             }
             users = users.Distinct().ToList();
             return users;
+        }
+
+        /// <summary>
+        /// Method to send a notification to the ministry their request has been confirmed
+        /// </summary>
+        /// <param name="item">Event Request</param>
+        public void ConfirmedNotification( ContentChannelItem item, Person currentPerson, PageReference dashboard, string sharedWithAttrKey, Guid? sharedRequestGroupTypeGuid )
+        {
+            RockContext context = new RockContext();
+            GlobalAttributesCache attributesCache = GlobalAttributesCache.Get();
+            string url;
+            string baseUrl = attributesCache.GetValue( "InternalApplicationRoot" );
+            Dictionary<string, string> queryParams = new Dictionary<string, string>();
+            url = dashboard.BuildRouteURL( queryParams );
+            if ( String.IsNullOrEmpty( url ) )
+            {
+                url = dashboard.Route;
+            }
+
+            string subject = "Your Request - " + item.Title + " has been Confirmed";
+            string message = "<p>Your request has been marked: Confirmed.</p><p>All Support Service Providers have resolved your requests for their services. Please refer to your dashboard to see the confirmed details of your request.</p><br/>" +
+                "<p style='width: 100%; text-align: center;'><a href = '" + baseUrl + url + "?Id=" + item.Id + "' style = 'background-color: rgb(5,69,87); color: #fff; font-weight: bold; font-size: 16px; padding: 15px;' > Open Request </a></p>";
+
+            message += "<p style='color: #347689; text-align: center; margin-top: 12px;'><i>Replies to this email will not be received. Open your event request to communicate with the Event Admin.</i></p>";
+            var header = attributesCache.GetValue( "EmailHeader" );
+            var footer = attributesCache.GetValue( "EmailFooter" );
+            message = header + message + footer;
+
+            var users = GetRequestUsers( item, sharedWithAttrKey, sharedRequestGroupTypeGuid );
+            users.Remove( currentPerson );
+            SendNotification( subject, message, users );
         }
 
         /// <summary>
