@@ -372,6 +372,11 @@ namespace Rock.Blocks.Plugins.EventDashboard
 
                         foreach ( var attr in detail.Attributes )
                         {
+                            if ( attr.Key == "EventIsValid" )
+                            {
+                                //Outliers that cause the request not to resolve but don't matter from a data standpoint
+                                continue;
+                            }
                             if ( detail.GetAttributeValue( attr.Key ) != detailChanges.GetAttributeValue( attr.Key ) )
                             {
                                 hasUnresolvedChange = true;
