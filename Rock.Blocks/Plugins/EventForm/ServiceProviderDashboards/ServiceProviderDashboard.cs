@@ -500,9 +500,10 @@ namespace Rock.Blocks.Plugins.EventDashboard.ServiceProviderDashboards
                 if ( item.GetAttributeValue( "RequestStatus" ) == "Pending Changes" )
                 {
                     //Update on both original and changes so we don't end up with another unresolved change
-                    var changes = item.ChildItems.FirstOrDefault( ci => ci.ChildContentChannelItem.ContentChannelId == EventChangesContentChannelId );
-                    if ( changes != null )
+                    var changesAssoc = item.ChildItems.FirstOrDefault( ci => ci.ChildContentChannelItem.ContentChannelId == EventChangesContentChannelId );
+                    if ( changesAssoc != null )
                     {
+                        var changes = changesAssoc.ChildContentChannelItem;
                         changes.LoadAttributes();
                         changes.SetAttributeValue( statusKey, value );
                         changes.SaveAttributeValue( statusKey );
