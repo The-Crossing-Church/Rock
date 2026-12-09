@@ -288,6 +288,18 @@ export default defineComponent({
     resetFilters() {
       this.filters = this.defaultFilters
     },
+    clearFilters() {
+      this.filters = {
+        title: "",
+        statuses: [],
+        resources: [] as string[],
+        ministry: "",
+        submitter: "",
+        serviceStatus: 1,
+        eventDates:  { lowerValue: "", upperValue: "" },
+        eventModified: { lowerValue: "", upperValue: "" }
+      }
+    },
     getIsValid(r: any) {
       return r?.attributeValues?.RequestIsValid == 'True'
     },

@@ -1,89 +1,107 @@
 import { defineComponent } from "vue"
 import RockField from "@Obsidian/Controls/rockField.obs"
 import RockLabel from "@Obsidian/Controls/rockLabel.obs"
+import helper from "../Helpers/helper"
 
 export default defineComponent({
-    name: "EventDashboard.Components.Modal.CalendarInfo",
-    components: {
-      "rck-field": RockField,
-      "rck-lbl": RockLabel
-    },
-    props: {
-      request: Object,
-      requestValidation: Object,
-    },
-    setup() {
+  name: "EventDashboard.Components.Modal.CalendarInfo",
+  components: {
+    "rck-field": RockField,
+    "rck-lbl": RockLabel
+  },
+  props: {
+    request: Object,
+    requestValidation: Object,
+  },
+  setup() {
 
-    },
-    data() {
-        return {
-          
-        };
-    },
-    computed: {
-      calAttrs() {
-        let attrs = [] as any[]
-        if(this.request?.attributes && this.request.attributeValues) {
-          for(let key in this.request.attributes) {
-            let attr = this.request.attributes[key]
-            let item = { attr: attr, value: "", changeValue: "", class: "", errors: [] as any[] }
-            let categories = attr.categories.map((c: any) => c.name)
-            if(categories.includes("Event Calendar")) {
-              item.value = this.request.attributeValues[key]
-              if(this.request.changes && this.request.changes.attributeValues[key] != this.request.attributeValues[key]) {
-                item.changeValue = this.request.changes.attributeValues[key]
-                item.class = 'text-red'
+  },
+  data() {
+    return {
+      helper: helper
+    };
+  },
+  computed: {
+    calAttrs() {
+      let attrs = [] as any[]
+      if(this.request?.attributes && this.request.attributeValues) {
+        for(let key in this.request.attributes) {
+          let attr = this.request.attributes[key]
+          let item = { attr: attr, value: "", changeValue: "", class: "", errors: [] as any[] }
+          let categories = attr.categories.map((c: any) => c.name)
+          if(categories.includes("Event Calendar")) {
+            item.value = this.request.attributeValues[key]
+            if(this.request.changes && this.request.changes.attributeValues[key] != this.request.attributeValues[key]) {
+              item.changeValue = this.request.changes.attributeValues[key]
+              item.class = 'text-red'
+            }
+            if(!this.sectionIsValid && this.requestValidation) {
+              let errs = [] as any[]
+              this.requestValidation?.errors?.forEach(err => { 
+                errs.push(...err.errors.filter(e => {
+                  return e.name == item.attr.key
+                }))
+              })
+              if(errs && errs.length > 0) {
+                item.class += ' label-red'
+                item.errors = errs
               }
-              if(!this.sectionIsValid && this.requestValidation) {
-                let errs = [] as any[]
-                this.requestValidation?.errors?.forEach(err => { 
-                  errs.push(...err.errors.filter(e => {
-                    return e.name == item.attr.key
-                  }))
-                })
-                if(errs && errs.length > 0) {
-                  item.class += ' label-red'
-                  item.errors = errs
-                }
-              } 
-              attrs.push(item)
-            }
+            } 
+            attrs.push(item)
           }
         }
-        return attrs.sort((a,b) => a.attr.order - b.attr.order)
-      },
-      sectionIsValid() {
-        if(this.requestValidation?.invalidSections) {
-          if(this.requestValidation.invalidSections.includes("Calendar")) {
-            return false
-          } else {
-            return true
-          }
-        }
-        return false
-      },
-      errors() {
-        let errors = [] as any[]
-        if(!this.sectionIsValid) {
-          if(this.requestValidation?.errors && this.requestValidation.errors.length > 0) {
-            let item_errors = this.requestValidation.errors.filter(err => err.ref == "webcal")
-            if(item_errors && item_errors.length > 0) {
-              errors = item_errors[0].errors
-            }
-          }
-        }
-        return errors
       }
+      return attrs.sort((a,b) => a.attr.order - b.attr.order)
     },
-    methods: {
+    sectionIsValid() {
+      if(this.requestValidation?.invalidSections) {
+        if(this.requestValidation.invalidSections.includes("Calendar")) {
+          return false
+        } else {
+          return true
+        }
+      }
+      return false
     },
-    watch: {
-      
+    errors() {
+      let errors = [] as any[]
+      if(!this.sectionIsValid) {
+        if(this.requestValidation?.errors && this.requestValidation.errors.length > 0) {
+          let item_errors = this.requestValidation.errors.filter(err => err.ref == "webcal")
+          if(item_errors && item_errors.length > 0) {
+            errors = item_errors[0].errors
+          }
+        }
+      }
+      return errors
     },
-    mounted() {
-      
-    },
-    template: `
+    dates() {
+      //Dates Applicable to the service
+      if(this.request?.childItems) {
+        let dates = []
+        if(this.request?.childItems.length == 1) {
+          dates = this.request.attributeValues.EventDates.split(',').map(d => this.helper.dateFromString(d.trim()))
+        } else {
+          dates = this.request.childItems.filter(e => {
+            return e.attributeValues.NeedsWebCalendar == 'True'
+          }).map(e => e.date)
+        }
+        if(dates && dates.length > 0) {
+          return dates.map(d => this.helper.formatDate(d)).join(', ')
+        }
+      }
+      return ""
+    }
+  },
+  methods: {
+  },
+  watch: {
+    
+  },
+  mounted() {
+    
+  },
+  template: `
 <div>
   <h4 class="text-accent">
     Web Calendar Information
@@ -91,6 +109,12 @@ export default defineComponent({
     <i v-else-if="!sectionIsValid" class="fa fa-exclamation-circle text-inprogress ml-2"></i>
   </h4>
   <div class="row row-eq-height">
+    <div class="col col-xs-12 col-md-6">
+      <div class="form-group static-control">
+        <rck-lbl>Applicable Dates</rck-lbl> <br/>
+        {{dates}}
+      </div>
+    </div>
     <div class="col col-xs-12 col-md-6" v-for="av in calAttrs">
       <template v-if="av.changeValue != ''">
         <div class="row">
