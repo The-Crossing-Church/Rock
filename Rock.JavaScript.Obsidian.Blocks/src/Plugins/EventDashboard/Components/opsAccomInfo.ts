@@ -59,9 +59,9 @@ export default defineComponent({
                   }
                 }
               }
-              if(this.needsCatering && categories.includes("Event Catering")) {
-                continue
-              }
+              // if(this.needsCatering && categories.includes("Event Catering")) {
+              //   continue
+              // }
               if(this.details?.attributeValues?.NeedsOpsAccommodations == 'False' && key != 'NeedsOpsAccommodations') {
                 continue
               }
