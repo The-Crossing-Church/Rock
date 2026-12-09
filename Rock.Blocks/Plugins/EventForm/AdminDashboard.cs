@@ -13,6 +13,7 @@ using Rock.Model;
 using Rock.Web.Cache;
 using Rock.Blocks.Plugins.ViewModels;
 using Rock.Blocks.Plugins.EventForm;
+using Rock.Web;
 
 namespace Rock.Blocks.Plugins.EventDashboard
 {
@@ -399,20 +400,59 @@ namespace Rock.Blocks.Plugins.EventDashboard
                         cci_svc.Delete( detailChanges );
                         ccia_svc.Delete( detailChangesAssoc );
                     }
+                    rockContext.SaveChanges();
 
-                    item.SetAttributeValue( "RequestStatus", "Pending Confirmation" );
-                    item.SaveAttributeValue( "RequestStatus" );
+                    //If last Support Service was Resolved, update Request Status
+                    bool hasUnresolvedService = false;
+                    foreach ( DefinedValue service in SupportServices )
+                    {
+                        string? attr = service.GetAttributeValue( "ServiceAttributeKey" );
+                        if ( !String.IsNullOrEmpty( attr ) )
+                        {
+                            bool? needsService = item.GetAttributeValue( attr ).AsBooleanOrNull();
+                            if ( needsService.HasValue && needsService.Value )
+                            {
+                                string? status = service.GetAttributeValue( "StatusAttributeKey" );
+                                if ( !String.IsNullOrEmpty( status ) )
+                                {
+                                    int? serviceStatus = item.GetAttributeValue( status ).AsIntegerOrNull();
+                                    if ( serviceStatus == 0 )
+                                    {
+                                        hasUnresolvedService = true;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if ( !hasUnresolvedService )
+                    {
+                        item.SetAttributeValue( "RequestStatus", "Confirmed" );
+                        item.SaveAttributeValue( "RequestStatus" );
+
+                        EventFormShared helper = new EventFormShared();
+                        var guids = GetAttributeValues( AttributeKey.UserDashboard ).AsGuidOrNullList();
+                        Page dashboard = new PageService( rockContext ).Get( guids.First().Value );
+
+                        helper.ConfirmedNotification( item, p, new PageReference( dashboard.Id ), GetAttributeValue( AttributeKey.SharedWithAttrKey ), GetAttributeValue( AttributeKey.SharingGroupType ).AsGuidOrNull() );
+                    }
+                    else
+                    {
+                        item.SetAttributeValue( "RequestStatus", "Pending Confirmation" );
+                        item.SaveAttributeValue( "RequestStatus" );
+                    }
                 }
-
-                //Notifications
-                ConcurrentBag<Task> taskBag = new ConcurrentBag<Task>();
-                Task task = new Task( () =>
+                else
                 {
-                    PartialApprovalNotifications( item, approved, denied, events, notes );
-                } );
-                taskBag.Add( task );
-                task.Start();
-
+                    //Notifications
+                    ConcurrentBag<Task> taskBag = new ConcurrentBag<Task>();
+                    Task task = new Task( () =>
+                    {
+                        PartialApprovalNotifications( item, approved, denied, events, notes );
+                    } );
+                    taskBag.Add( task );
+                    task.Start();
+                }
 
                 return ActionOk( new { id = id } );
             }

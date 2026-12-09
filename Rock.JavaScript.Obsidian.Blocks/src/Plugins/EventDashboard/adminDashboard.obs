@@ -828,25 +828,6 @@ export default defineComponent({
     </div>
   </template>
 </rck-modal>
-<!--
-<rck-modal v-model="commentModal" width="80%" isCloseButtonHidden cancelText="" clickBackdropToClose modalWrapperClasses="modal-no-header">
-  <rck-lbl>New Comment</rck-lbl>
-  <rck-text
-    v-model="comment"
-    textMode="multiline"
-  ></rck-text>
-  <template #customButtons>
-    <rck-btn btnType="accent" @click="createComment">
-      <i class="mr-1 fa fa-comment-alt"></i>
-      Add Comment
-    </rck-btn>
-    <rck-btn btnType="grey" @click="commentModal = false;">
-      <i class="mr-1 fa fa-ban"></i>
-      Cancel
-    </rck-btn>
-  </template>
-</rck-modal>
--->
 <rck-modal v-if="partialApprovalModal" v-model="partialApprovalModal" width="70%" isCloseButtonHidden cancelText="" clickBackdropToClose modalWrapperClasses="modal-no-header">
   <tcc-partial :request="selected" :rooms="viewModel.locations" :inventory="viewModel.inventory" ref="partialApprovalInfo"></tcc-partial>
   <template #customButtons>

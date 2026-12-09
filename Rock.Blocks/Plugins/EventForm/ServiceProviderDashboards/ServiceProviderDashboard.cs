@@ -5,12 +5,15 @@ using System.Data.Entity;
 using System.Linq;
 using System.Threading.Tasks;
 
+using OpenXmlPowerTools;
+
 using Rock.Attribute;
 using Rock.Blocks.Plugins.EventForm;
 using Rock.Blocks.Plugins.ViewModels;
 using Rock.Communication;
 using Rock.Data;
 using Rock.Model;
+using Rock.Web;
 using Rock.Web.Cache;
 
 using static Rock.Blocks.Plugins.EventDashboard.AdminDashboard;
@@ -454,8 +457,45 @@ namespace Rock.Blocks.Plugins.EventDashboard.ServiceProviderDashboards
                         cci_svc.Delete( detailChanges );
                         ccia_svc.Delete( detailChangesAssoc );
                     }
-                    item.SetAttributeValue( "RequestStatus", "Confirmed" );
-                    item.SaveAttributeValue( "RequestStatus" );
+
+                    //If last Support Service was Resolved, update Request Status
+                    bool hasUnresolvedService = false;
+                    foreach ( DefinedValue service in SupportServices )
+                    {
+                        string? attr = service.GetAttributeValue( "ServiceAttributeKey" );
+                        if ( !String.IsNullOrEmpty( attr ) )
+                        {
+                            bool? needsService = item.GetAttributeValue( attr ).AsBooleanOrNull();
+                            if ( needsService.HasValue && needsService.Value )
+                            {
+                                string? status = service.GetAttributeValue( "StatusAttributeKey" );
+                                if ( !String.IsNullOrEmpty( status ) )
+                                {
+                                    int? serviceStatus = item.GetAttributeValue( status ).AsIntegerOrNull();
+                                    if ( serviceStatus == 0 )
+                                    {
+                                        hasUnresolvedService = true;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if ( !hasUnresolvedService )
+                    {
+                        item.SetAttributeValue( "RequestStatus", "Confirmed" );
+                        item.SaveAttributeValue( "RequestStatus" );
+
+                        var guids = GetAttributeValues( AttributeKeyBase.UserDashboardPage ).AsGuidOrNullList();
+                        Page dashboard = new PageService( rockContext ).Get( guids.First().Value );
+
+                        EventFormHelper.ConfirmedNotification( item, p, new PageReference( dashboard.Id ), GetAttributeValue( AttributeKeyBase.SharedWithAttrKey ), GetAttributeValue( AttributeKeyBase.SharingGroupType ).AsGuidOrNull() );
+                    }
+                    else
+                    {
+                        item.SetAttributeValue( "RequestStatus", "Pending Confirmation" );
+                        item.SaveAttributeValue( "RequestStatus" );
+                    }
                     rockContext.SaveChanges();
                 }
 
@@ -552,6 +592,11 @@ namespace Rock.Blocks.Plugins.EventDashboard.ServiceProviderDashboards
                         item.SetAttributeValue( "RequestStatus", "Confirmed" );
                         item.SaveAttributeValue( "RequestStatus" );
                     }
+
+                    var guids = GetAttributeValues( AttributeKeyBase.UserDashboardPage ).AsGuidOrNullList();
+                    Page dashboard = new PageService( context ).Get( guids.First().Value );
+
+                    EventFormHelper.ConfirmedNotification( item, GetCurrentPerson(), new PageReference( dashboard.Id ), GetAttributeValue( AttributeKeyBase.SharedWithAttrKey ), GetAttributeValue( AttributeKeyBase.SharingGroupType ).AsGuidOrNull() );
                 }
                 return ActionOk( message );
             }
