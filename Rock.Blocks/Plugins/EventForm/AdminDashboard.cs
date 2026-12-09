@@ -422,7 +422,7 @@ namespace Rock.Blocks.Plugins.EventDashboard
             {
                 var comment = new Comment { comment = EventFormHelper.GetCommonContentChannelItemEntityBag( ci.ChildContentChannelItem ), createdBy = ci.ChildContentChannelItem.CreatedByPersonName };
                 ci.ChildContentChannelItem.LoadAttributes();
-                comment.comment.LoadAttributesAndValuesForPublicEdit( ci.ChildContentChannelItem, RequestContext.CurrentPerson );
+                comment.comment.LoadAttributesAndValuesForPublicView( ci.ChildContentChannelItem, RequestContext.CurrentPerson );
                 return comment;
             } ).ToList();
             response.createdBy = EventFormHelper.GetCommonPersonEntityBag( item.CreatedByPersonAlias.Person );
@@ -545,7 +545,7 @@ namespace Rock.Blocks.Plugins.EventDashboard
                 item.SetAttributeValue( requestStatusAttrKey, status );
                 item.SaveAttributeValue( requestStatusAttrKey );
 
-                if ( status == "Denied" || ( status == "Proposed Changes Denied" && denyWithComments ) || status == "Pending Confirmation" || status == "Confirmed" )
+                if ( status == "Denied" || ( status == "Proposed Changes Denied" && denyWithComments ) )
                 {
                     url = LaunchWorkflow( item.Id, status );
                 }
