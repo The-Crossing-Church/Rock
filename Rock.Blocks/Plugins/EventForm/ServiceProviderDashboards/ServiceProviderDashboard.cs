@@ -233,7 +233,7 @@ namespace Rock.Blocks.Plugins.EventDashboard.ServiceProviderDashboards
                 {
                     var comment = new Comment { comment = PluginHelper.GetCommonContentChannelItemEntityBag( ci.ChildContentChannelItem ), createdBy = ci.ChildContentChannelItem.CreatedByPersonName };
                     ci.ChildContentChannelItem.LoadAttributes();
-                    comment.comment.LoadAttributesAndValuesForPublicEdit( ci.ChildContentChannelItem, RequestContext.CurrentPerson );
+                    comment.comment.LoadAttributesAndValuesForPublicView( ci.ChildContentChannelItem, RequestContext.CurrentPerson );
                     return comment;
                 } ).ToList();
                 response.createdBy = PluginHelper.GetCommonPersonEntityBag( item.CreatedByPersonAlias.Person );
