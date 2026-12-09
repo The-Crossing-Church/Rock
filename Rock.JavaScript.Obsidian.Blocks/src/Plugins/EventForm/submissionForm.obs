@@ -72,9 +72,9 @@ export default defineComponent({
   },
   setup() {
     const viewModel = useConfigurationValues<SubmissionFormBlockViewModel | null>();
-    // viewModel?.existing.forEach((e: any) => {
-    //   e.childItems = viewModel.existingDetails.filter((d: any) => { return d.contentChannelItemId == e.id })
-    // })
+    viewModel?.existing.forEach((e: any) => {
+      e.childItems = viewModel.existingDetails.filter((d: any) => { return d.contentChannelItemId == e.id })
+    })
     viewModel?.locationSetupMatrix?.forEach((l: any) => {
       l.matrixItems = viewModel.locationSetupMatrixItem.filter((mi: any) => { return mi.attributeMatrixId == l.id })
     })
