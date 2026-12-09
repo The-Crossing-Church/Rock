@@ -1561,6 +1561,8 @@ namespace Rock.Blocks.Plugins.EventForm
             for ( int i = 0; i < modifiedSections.Count(); i++ )
             {
                 sspsNeedingNotifications.AddRange( SupportServices.Where( rm => rm.Value == modifiedSections[i].section ) );
+                original.SetAttributeValue( modifiedSections[i].status, "0" );
+                original.SaveAttributeValue( modifiedSections[i].status );
             }
             //TODO Cooksey: Group By Dashboard Links
             List<DefinedValue> roles = sspsNeedingNotifications;
