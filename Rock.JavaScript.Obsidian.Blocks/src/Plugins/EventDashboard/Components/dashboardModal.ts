@@ -835,13 +835,13 @@ export default defineComponent({
     2 = Denied 
   */
   .chip-background-0 {
-    background: var(--color-warning-tint);
+    background: var(--color-warning-tint) !important;
   }
   .chip-background-1 {
-    background: var(--color-accent-tint);
+    background: var(--color-accent-tint) !important;
   }
   .chip-background-2 {
-    background: var(--color-danger-tint);
+    background: var(--color-danger-tint) !important;
   }
 </v-style>
 `
