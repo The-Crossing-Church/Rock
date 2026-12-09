@@ -149,6 +149,8 @@ namespace Rock.Blocks.Plugins.EventForm
 
                 viewModel = LoadRequest();
                 viewModel.isSuperUser = CheckSecurityRole( context, AttributeKey.SuperUserRole );
+                //viewModel.existing = new List<ContentChannelItem>();
+                //viewModel.existingDetails = new List<ContentChannelItemAssociation>();
                 viewModel.existing = LoadExisting( viewModel.request.IdKey );
                 viewModel.existingDetails = viewModel.existing.SelectMany( cci => cci.ChildItems ).ToList();
 
@@ -698,7 +700,7 @@ namespace Rock.Blocks.Plugins.EventForm
         private FormResponse SaveRequest( ContentChannelItemBag viewModel, List<ContentChannelItemBag> events, bool isSubmission )
         {
             SetProperties();
-            UpdateSupportServiceStatuses( viewModel, events );
+            var modifiedSections = UpdateSupportServiceStatuses( viewModel, events );
 
             ContentChannelItem item = FromViewModel( viewModel );
             var authCheck = CheckRequestPermissions( new SubmissionFormViewModel(), item );
@@ -812,6 +814,29 @@ namespace Rock.Blocks.Plugins.EventForm
                     }
                     context.SaveChanges();
                 }
+
+                //Need to update sections to pending on both original and new content channel items
+                ContentChannelItem parent = null;
+                if ( item.ContentChannelId == EventChangesContentChannelId )
+                {
+                    if ( original != null )
+                    {
+                        parent = original;
+                    }
+                    else
+                    {
+                        parent = item.ParentItems.FirstOrDefault().ContentChannelItem;
+                    }
+                }
+                for ( int i = 0; i < modifiedSections.Count(); i++ )
+                {
+                    item.SetAttributeValue( modifiedSections[i].status, "0" );
+                    if ( parent != null )
+                    {
+                        parent.SetAttributeValue( modifiedSections[i].status, "0" );
+                    }
+                }
+
                 item.SaveAttributeValues();
 
                 //Check for event items that were deleted
@@ -1475,13 +1500,13 @@ namespace Rock.Blocks.Plugins.EventForm
                 SupportServices.LoadAttributes();
             }
         }
-        private void UpdateSupportServiceStatuses( ContentChannelItemBag viewModel, List<ContentChannelItemBag> events )
+        private List<SectionMap> UpdateSupportServiceStatuses( ContentChannelItemBag viewModel, List<ContentChannelItemBag> events )
         {
             ContentChannelItem item = FromViewModel( viewModel );
             if ( item.Id == 0 )
             {
                 //New item, no additional work necessary 
-                return;
+                return new List<SectionMap>();
             }
 
             EventFormShared helper = new EventFormShared();
@@ -1510,7 +1535,7 @@ namespace Rock.Blocks.Plugins.EventForm
             if ( relevantSections.Count() == 0 )
             {
                 //No non-pending support services 
-                return;
+                return new List<SectionMap>();
             }
 
             //Only care about sections that had a non-pending status on the original request
@@ -1614,6 +1639,8 @@ namespace Rock.Blocks.Plugins.EventForm
                     helper.SendNotification( subject, message, users );
                 }
             }
+
+            return modifiedSections;
         }
         private void SubmittedNotifications( ContentChannelItem item )
         {

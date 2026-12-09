@@ -283,7 +283,6 @@ namespace Rock.Blocks.Plugins.EventDashboard
                         item.SetAttributeValue( approved[i], changes.GetAttributeValue( approved[i] ) );
                     }
                 }
-                item.SetAttributeValue( "RequestStatus", "Pending Confirmation" );
                 List<String> resources = new List<string>();
                 if ( item.GetAttributeValue( "NeedsSpace" ) == "True" )
                 {
@@ -327,10 +326,9 @@ namespace Rock.Blocks.Plugins.EventDashboard
                 }
                 item.SetAttributeValue( "RequestType", String.Join( ",", resources ) );
                 item.SaveAttributeValues();
-                cci_svc.Delete( changes );
-                ccia_svc.Delete( changesAssoc );
 
                 //Event Details Approved Changes
+                details.LoadAttributes();
                 for ( var i = 0; i < details.Count(); i++ )
                 {
                     var eventChanges = events.FirstOrDefault( e => e.eventidKey == details[i].IdKey );
@@ -338,7 +336,6 @@ namespace Rock.Blocks.Plugins.EventDashboard
                     var detailChanges = detailChangesAssoc.ChildContentChannelItem;
                     if ( eventChanges != null )
                     {
-                        details.LoadAttributes();
                         detailChanges.LoadAttributes();
                         for ( var k = 0; k < eventChanges.approvedAttrs.Count(); k++ )
                         {
@@ -346,10 +343,61 @@ namespace Rock.Blocks.Plugins.EventDashboard
                         }
                         details[i].SaveAttributeValues();
                     }
-                    cci_svc.Delete( detailChanges );
-                    ccia_svc.Delete( detailChangesAssoc );
                 }
                 rockContext.SaveChanges();
+
+                //Check for Other Unresolved Changes
+                bool hasUnresolvedChange = false;
+                foreach ( var attr in item.Attributes )
+                {
+                    if ( attr.Key == "RequestIsValid" || attr.Key == "RequestErrors" )
+                    {
+                        //Outliers that cause the request not to resolve but don't matter from a data standpoint
+                        continue;
+                    }
+                    if ( item.GetAttributeValue( attr.Key ) != changes.GetAttributeValue( attr.Key ) )
+                    {
+                        hasUnresolvedChange = true;
+                        break;
+                    }
+                }
+                if ( !hasUnresolvedChange )
+                {
+                    //Only need to check the details if we haven't already found one on the parent item
+                    foreach ( ContentChannelItem detail in details )
+                    {
+                        var detailChangesAssoc = detail.ChildItems.FirstOrDefault( ci => ci.ChildContentChannelItem.ContentChannelId == EventDetailsChangesContentChannelId );
+                        var detailChanges = detailChangesAssoc.ChildContentChannelItem;
+                        detailChanges.LoadAttributes();
+
+                        foreach ( var attr in detail.Attributes )
+                        {
+                            if ( detail.GetAttributeValue( attr.Key ) != detailChanges.GetAttributeValue( attr.Key ) )
+                            {
+                                hasUnresolvedChange = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                if ( !hasUnresolvedChange )
+                {
+                    cci_svc.Delete( changes );
+                    ccia_svc.Delete( changesAssoc );
+
+                    for ( var i = 0; i < details.Count(); i++ )
+                    {
+                        var detailChangesAssoc = details[i].ChildItems.FirstOrDefault( ci => ci.ChildContentChannelItem.ContentChannelId == EventDetailsChangesContentChannelId );
+                        var detailChanges = detailChangesAssoc.ChildContentChannelItem;
+
+                        cci_svc.Delete( detailChanges );
+                        ccia_svc.Delete( detailChangesAssoc );
+                    }
+
+                    item.SetAttributeValue( "RequestStatus", "Pending Confirmation" );
+                    item.SaveAttributeValue( "RequestStatus" );
+                }
 
                 //Notifications
                 ConcurrentBag<Task> taskBag = new ConcurrentBag<Task>();
