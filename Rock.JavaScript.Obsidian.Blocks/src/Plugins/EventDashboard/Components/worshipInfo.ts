@@ -120,12 +120,14 @@ export default defineComponent({
     <i v-else-if="!sectionIsValid" class="fa fa-exclamation-circle text-inprogress ml-2"></i>
   </h4>
   <div class="row row-eq-height">
+  <!--
     <div class="col col-xs-12 col-md-6">
       <div class="form-group static-control">
         <rck-lbl>Applicable Dates</rck-lbl> <br/>
         {{dates}}
       </div>
     </div>
+  -->
     <div class="col col-xs-12 col-md-6" v-for="av in worshipAttrs">
       <template v-if="av.changeValue != ''">
         <div class="row">
