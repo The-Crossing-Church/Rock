@@ -98,7 +98,7 @@ namespace Rock.Blocks.Plugins.EventForm
                     category = "Event Check-in",
                     section = "Check-in",
                     type = "Check-in",
-                    status = "DatabaseStatus"
+                    status = "CheckinStatus"
                 } );
                 map.Add( new SectionMap()
                 {
@@ -134,7 +134,7 @@ namespace Rock.Blocks.Plugins.EventForm
                     category = "Event Calendar",
                     section = "Calendar",
                     type = "Web Calendar",
-                    status = "PublicityStatus"
+                    status = "WebCalendarStatus"
                 } );
                 return map;
             }

@@ -5,8 +5,6 @@ using System.Data.Entity;
 using System.Linq;
 using System.Threading.Tasks;
 
-using OpenXmlPowerTools;
-
 using Rock.Attribute;
 using Rock.Blocks.Plugins.EventForm;
 using Rock.Blocks.Plugins.ViewModels;
@@ -802,7 +800,7 @@ namespace Rock.Blocks.Plugins.EventDashboard.ServiceProviderDashboards
             }
             else if ( option != SSPDashboardOption.All )
             {
-                string sspStatusValue = option.ToString();
+                string sspStatusValue = ((int)option).ToString();
                 var matchSSPStatus = av_svc.Queryable().Where( av => serviceStatusAttrIds.Contains( av.AttributeId ) && av.Value == sspStatusValue ).Select( av => av.EntityId ).Distinct();
                 items = items.Where( i => matchSSPStatus.Contains( i.Id ) );
             }

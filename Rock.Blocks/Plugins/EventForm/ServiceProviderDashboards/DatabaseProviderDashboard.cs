@@ -234,7 +234,7 @@ namespace Rock.Blocks.Plugins.EventDashboard.ServiceProviderDashboards
             {
                 statuses = new List<string>() { "Confirmed", "Pending Confirmation", "Approved", "In Progress", "Pending Changes", "Proposed Changes Denied", "Changes Accepted by User" };
             }
-            DateRangeParts eventDateRange = new DateRangeParts() { lowerValue = RockDateTime.Now.ToISO8601DateString() };
+            DateRangeParts eventDateRange = new DateRangeParts() { lowerValue = RockDateTime.Now.StartOfDay().ToISO8601DateString() };
             return base.LoadRequests( null, statuses, option, eventDateRange, null, null, null, null, null );
         }
         #endregion
