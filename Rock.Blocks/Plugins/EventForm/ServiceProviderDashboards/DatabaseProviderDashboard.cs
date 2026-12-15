@@ -183,18 +183,26 @@ namespace Rock.Blocks.Plugins.EventDashboard.ServiceProviderDashboards
                         ( cci, av ) => cci
                     ).ToList();
 
+                var helper = new ObsidianPluginsShared();
+
                 var existingEvents = existing.Select( cci =>
                 {
+                    var bag = helper.GetCommonContentChannelItemEntityBag( cci );
+                    bag.Id = cci.Id;
                     //Only Load Attributes Visible to the Provider
                     Rock.Attribute.Helper.LoadAttributes( cci, rockContext, VisibleAttributes );
-                    return cci;
+                    bag.LoadAttributesAndValuesForPublicEdit( cci, RequestContext.CurrentPerson, false );
+                    return bag;
                 } ).ToList();
-
                 var existingDetails = existing.SelectMany( cci => cci.ChildItems.Where( ccia => ccia.ChildContentChannelItem.ContentChannelId == EventDetailsContentChannelId ) ).ToList().Select( ccia =>
                 {
+                    var cci = ccia.ChildContentChannelItem;
+                    var bag = helper.GetCommonContentChannelItemEntityBag( cci );
+                    bag.Id = cci.Id;
                     //Only Load Attributes Visible to the Provider
                     Rock.Attribute.Helper.LoadAttributes( ccia.ChildContentChannelItem, rockContext, VisibleAttributes );
-                    return ccia;
+                    bag.LoadAttributesAndValuesForPublicEdit( cci, RequestContext.CurrentPerson, false );
+                    return new ContentChannelItemAssociationBag() { ContentChannelItemId = ccia.ContentChannelItemId, ChildContentChannelItemId = ccia.ChildContentChannelItemId, ChildContentChannelItem = bag };
                 } );
 
                 return ActionOk( new { existing = existingEvents, details = existingDetails } );

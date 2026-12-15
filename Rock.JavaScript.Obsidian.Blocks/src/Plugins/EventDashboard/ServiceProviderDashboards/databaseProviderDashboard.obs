@@ -578,10 +578,10 @@ export default defineComponent({
         this.loadExisting(this.selected.idKey)
         .then((res) => {
           if(res.data?.existing) {
-            this.existing = res.data
+            this.existing = res.data.existing
             if(res.data.details) {
               this.existing.forEach((e: any) => {
-                e.childItems = res.data.details.filter((d: any) => { return d.contentChannelItemId == e.id })
+                e.childItems = res.data.details.filter((ccia: any) => { return ccia.contentChannelItemId == e.id })
               })
             }
           }
