@@ -4,6 +4,8 @@ using System.ComponentModel;
 using System.Data.Entity;
 using System.Linq;
 
+using Newtonsoft.Json;
+
 using Rock.Attribute;
 using Rock.Blocks.Plugins.ViewModels;
 using Rock.Communication;
@@ -25,7 +27,7 @@ namespace Rock.Blocks.Plugins.EventForm
     [SupportedSiteTypes( SiteType.Web )]
 
     #region Block Attributes
-
+    [PersistedDatasetField( "Configuration", Key = AttributeKey.Configuration, Category = "General", Order = 0 )]
     [ContentChannelField( "Event Content Channel", key: AttributeKey.EventContentChannel, category: "General", required: true, order: 0 )]
     [ContentChannelField( "Event Details Content Channel", key: AttributeKey.EventDetailsContentChannel, category: "General", required: true, order: 1 )]
     [ContentChannelField( "Event Changes Content Channel", key: AttributeKey.EventChangesContentChannel, category: "General", required: true, order: 2 )]
@@ -78,6 +80,7 @@ namespace Rock.Blocks.Plugins.EventForm
         /// </summary>
         private static class AttributeKey
         {
+            public const string Configuration = "Configuration";
             public const string EventContentChannel = "EventContentChannel";
             public const string EventDetailsContentChannel = "EventDetailsContentChannel";
             public const string EventChangesContentChannel = "EventChangesContentChannel";
@@ -149,10 +152,27 @@ namespace Rock.Blocks.Plugins.EventForm
 
                 viewModel = LoadRequest();
                 viewModel.isSuperUser = CheckSecurityRole( context, AttributeKey.SuperUserRole );
-                //viewModel.existing = new List<ContentChannelItem>();
-                //viewModel.existingDetails = new List<ContentChannelItemAssociation>();
-                viewModel.existing = LoadExisting( viewModel.request.IdKey );
-                viewModel.existingDetails = viewModel.existing.SelectMany( cci => cci.ChildItems ).ToList();
+
+                var existing = LoadExisting( viewModel.request.IdKey );
+                viewModel.existing = existing.Select( cci =>
+                {
+                    var bag = EventFormHelper.GetCommonContentChannelItemEntityBag( cci );
+                    bag.Id = cci.Id;
+                    cci.LoadAttributes();
+                    bag.LoadAttributesAndValuesForPublicEdit( cci, RequestContext.CurrentPerson, false, IsAttributeIncludedForExisting );
+                    return bag;
+                } ).ToList();
+                viewModel.existingDetails = existing.SelectMany( cci => cci.ChildItems ).Where( ccia => ccia.ChildContentChannelItem.ContentChannelTypeId == EventDetailsContentChannelTypeId ).ToList().Select( ccia =>
+                {
+                    var cci = ccia.ChildContentChannelItem;
+                    var bag = EventFormHelper.GetCommonContentChannelItemEntityBag( cci );
+                    bag.Id = cci.Id;
+                    cci.LoadAttributes();
+                    bag.LoadAttributesAndValuesForPublicEdit( cci, RequestContext.CurrentPerson, false, IsAttributeIncludedForExisting );
+                    return new ContentChannelItemAssociationBag() { ContentChannelItemId = ccia.ContentChannelItemId, ChildContentChannelItemId = ccia.ChildContentChannelItemId, ChildContentChannelItem = bag };
+                } ).ToList();
+                //viewModel.existing = new List<ContentChannelItemBag>();
+                //viewModel.existingDetails = new List<ContentChannelItemAssociationBag>();
 
                 //Lists
                 Guid locationGuid = Guid.Empty;
@@ -235,6 +255,7 @@ namespace Rock.Blocks.Plugins.EventForm
 
         private ObsidianPluginsShared EventFormHelper = new ObsidianPluginsShared();
         private EventFormShared helper = new EventFormShared();
+        private EventFormConfig config { get; set; }
         private int EventContentChannelId { get; set; }
         private int EventContentChannelTypeId { get; set; }
         private int EventDetailsContentChannelId { get; set; }
@@ -418,8 +439,24 @@ namespace Rock.Blocks.Plugins.EventForm
             try
             {
                 SetProperties();
-                var existing = LoadExisting( id );
-                var details = existing.SelectMany( cci => cci.ChildItems ).ToList();
+                var items = LoadExisting( id );
+                var existing = items.Select( cci =>
+                {
+                    var bag = EventFormHelper.GetCommonContentChannelItemEntityBag( cci );
+                    bag.Id = cci.Id;
+                    cci.LoadAttributes();
+                    bag.LoadAttributesAndValuesForPublicEdit( cci, RequestContext.CurrentPerson, false, IsAttributeIncludedForExisting );
+                    return bag;
+                } );
+                var details = items.SelectMany( cci => cci.ChildItems ).Where( ccia => ccia.ChildContentChannelItem.ContentChannelTypeId == EventDetailsContentChannelTypeId ).ToList().Select( ccia =>
+                {
+                    var cci = ccia.ChildContentChannelItem;
+                    var bag = EventFormHelper.GetCommonContentChannelItemEntityBag( cci );
+                    bag.Id = cci.Id;
+                    cci.LoadAttributes();
+                    bag.LoadAttributesAndValuesForPublicEdit( cci, RequestContext.CurrentPerson, false, IsAttributeIncludedForExisting );
+                    return new { ccia.ContentChannelItemId, ccia.ChildContentChannelItemId, ChildContentChannelItem = bag };
+                } );
                 return ActionOk( new { existing, details } );
             }
             catch ( Exception ex )
@@ -600,101 +637,113 @@ namespace Rock.Blocks.Plugins.EventForm
                         ( i, av ) => i
                     ).AsQueryable();
                 }
-                string startKey = GetAttributeValue( AttributeKey.StartDateTime );
-                string endKey = GetAttributeValue( AttributeKey.EndDateTime );
-                string roomKey = GetAttributeValue( AttributeKey.Rooms );
-                string dateKey = GetAttributeValue( AttributeKey.DetailsEventDate );
-                string sBufferKey = GetAttributeValue( AttributeKey.StartBuffer );
-                string eBufferKey = GetAttributeValue( AttributeKey.EndBuffer );
-                string opsInvKey = GetAttributeValue( AttributeKey.OpsInventory );
-                var startTimeAttr = attr_svc.Queryable().FirstOrDefault( a => a.EntityTypeId == 208 && a.EntityTypeQualifierColumn == "ContentChannelTypeId" && a.EntityTypeQualifierValue == EventDetailsContentChannelTypeId.ToString() && a.Key == startKey );
-                var endTimeAttr = attr_svc.Queryable().FirstOrDefault( a => a.EntityTypeId == 208 && a.EntityTypeQualifierColumn == "ContentChannelTypeId" && a.EntityTypeQualifierValue == EventDetailsContentChannelTypeId.ToString() && a.Key == endKey );
-                var roomAttr = attr_svc.Queryable().FirstOrDefault( a => a.EntityTypeId == 208 && a.EntityTypeQualifierColumn == "ContentChannelTypeId" && a.EntityTypeQualifierValue == EventDetailsContentChannelTypeId.ToString() && a.Key == roomKey );
-                var eventDateAttr = attr_svc.Queryable().FirstOrDefault( a => a.EntityTypeId == 208 && a.EntityTypeQualifierColumn == "ContentChannelTypeId" && a.EntityTypeQualifierValue == EventDetailsContentChannelTypeId.ToString() && a.Key == dateKey );
-                var sBufferAttr = attr_svc.Queryable().FirstOrDefault( a => a.EntityTypeId == 208 && a.EntityTypeQualifierColumn == "ContentChannelTypeId" && a.EntityTypeQualifierValue == EventDetailsContentChannelTypeId.ToString() && a.Key == sBufferKey );
-                var eBufferAttr = attr_svc.Queryable().FirstOrDefault( a => a.EntityTypeId == 208 && a.EntityTypeQualifierColumn == "ContentChannelTypeId" && a.EntityTypeQualifierValue == EventDetailsContentChannelTypeId.ToString() && a.Key == eBufferKey );
-                var opsInvAttr = attr_svc.Queryable().FirstOrDefault( a => a.EntityTypeId == 208 && a.EntityTypeQualifierColumn == "ContentChannelTypeId" && a.EntityTypeQualifierValue == EventDetailsContentChannelTypeId.ToString() && a.Key == opsInvKey );
-                var isSameAttr = attr_svc.Get( IsSameAttrGuid );
-                if ( startTimeAttr != null && endTimeAttr != null && roomAttr != null && eventDateAttr != null && isSameAttr != null )
-                {
-                    var startTimes = av_svc.Queryable().Where( av => av.AttributeId == startTimeAttr.Id );
-                    var endTimes = av_svc.Queryable().Where( av => av.AttributeId == endTimeAttr.Id );
-                    var rooms = av_svc.Queryable().Where( av => av.AttributeId == roomAttr.Id );
-                    var dates = av_svc.Queryable().Where( av => av.AttributeId == eventDateAttr.Id );
-                    var isSameVals = av_svc.Queryable().Where( av => av.AttributeId == isSameAttr.Id );
-                    var sBuffers = av_svc.Queryable().Where( av => av.AttributeId == sBufferAttr.Id );
-                    var eBuffers = av_svc.Queryable().Where( av => av.AttributeId == eBufferAttr.Id );
-                    var inventory = av_svc.Queryable().Where( av => av.AttributeId == opsInvAttr.Id );
-                    items = qryItems.ToList().Select( i =>
-                    {
-                        if ( i.AttributeValues == null )
-                        {
-                            i.AttributeValues = new Dictionary<string, AttributeValueCache>();
-                        }
-                        var eventDate = qryEventAttrs.FirstOrDefault( q => q.EntityId == i.Id );
-                        if ( eventDate != null )
-                        {
-                            i.AttributeValues.Add( eventAttr.Key, new AttributeValueCache() { Value = eventDate.Value, AttributeId = eventAttr.Id } );
-                        }
-                        var isSame = isSameVals.FirstOrDefault( q => q.EntityId == i.Id );
-                        if ( isSame != null )
-                        {
-                            i.AttributeValues.Add( isSameAttr.Key, new AttributeValueCache() { Value = isSame.Value, AttributeId = isSameAttr.Id } );
-                        }
-                        i.ChildItems = i.ChildItems.Where( ci => ci.ChildContentChannelItem.ContentChannelId == EventDetailsContentChannelId ).Select( ci =>
-                          {
-                              if ( ci.ChildContentChannelItem.AttributeValues == null )
-                              {
-                                  ci.ChildContentChannelItem.AttributeValues = new Dictionary<string, AttributeValueCache>();
-                              }
-                              var date = dates.FirstOrDefault( q => q.EntityId == ci.ChildContentChannelItem.Id );
-                              if ( date != null )
-                              {
-                                  ci.ChildContentChannelItem.AttributeValues.Add( eventDateAttr.Key, new AttributeValueCache() { Value = date.Value, AttributeId = eventDateAttr.Id } );
-                              }
-                              var startTime = startTimes.FirstOrDefault( q => q.EntityId == ci.ChildContentChannelItem.Id );
-                              if ( startTime != null )
-                              {
-                                  ci.ChildContentChannelItem.AttributeValues.Add( startTimeAttr.Key, new AttributeValueCache() { Value = startTime.Value, AttributeId = startTimeAttr.Id } );
-                              }
-                              var endTime = endTimes.FirstOrDefault( q => q.EntityId == ci.ChildContentChannelItem.Id );
-                              if ( endTime != null )
-                              {
-                                  ci.ChildContentChannelItem.AttributeValues.Add( endTimeAttr.Key, new AttributeValueCache() { Value = endTime.Value, AttributeId = endTimeAttr.Id } );
-                              }
-                              var room = rooms.FirstOrDefault( q => q.EntityId == ci.ChildContentChannelItem.Id );
-                              if ( room != null )
-                              {
-                                  ci.ChildContentChannelItem.AttributeValues.Add( roomAttr.Key, new AttributeValueCache() { Value = room.Value, AttributeId = roomAttr.Id } );
-                              }
-                              else
-                              {
-                                  //Need to be able to filter out requests without rooms
-                                  ci.ChildContentChannelItem.AttributeValues.Add( roomAttr.Key, new AttributeValueCache() { Value = "", AttributeId = roomAttr.Id } );
-                              }
-                              var sBuffer = sBuffers.FirstOrDefault( q => q.EntityId == ci.ChildContentChannelItem.Id );
-                              if ( sBuffer != null )
-                              {
-                                  ci.ChildContentChannelItem.AttributeValues.Add( sBufferAttr.Key, new AttributeValueCache() { Value = sBuffer.Value, AttributeId = sBufferAttr.Id } );
-                              }
-                              var eBuffer = eBuffers.FirstOrDefault( q => q.EntityId == ci.ChildContentChannelItem.Id );
-                              if ( eBuffer != null )
-                              {
-                                  ci.ChildContentChannelItem.AttributeValues.Add( eBufferAttr.Key, new AttributeValueCache() { Value = eBuffer.Value, AttributeId = eBufferAttr.Id } );
-                              }
-                              var invItems = inventory.FirstOrDefault( q => q.EntityId == ci.ChildContentChannelItem.Id );
-                              if ( invItems != null )
-                              {
-                                  ci.ChildContentChannelItem.AttributeValues.Add( opsInvAttr.Key, new AttributeValueCache() { Value = invItems.Value, AttributeId = opsInvAttr.Id } );
-                              }
+                //string startKey = GetAttributeValue( AttributeKey.StartDateTime );
+                //string endKey = GetAttributeValue( AttributeKey.EndDateTime );
+                //string roomKey = GetAttributeValue( AttributeKey.Rooms );
+                //string dateKey = GetAttributeValue( AttributeKey.DetailsEventDate );
+                //string sBufferKey = GetAttributeValue( AttributeKey.StartBuffer );
+                //string eBufferKey = GetAttributeValue( AttributeKey.EndBuffer );
+                //string opsInvKey = GetAttributeValue( AttributeKey.OpsInventory );
+                //var startTimeAttr = attr_svc.Queryable().FirstOrDefault( a => a.EntityTypeId == 208 && a.EntityTypeQualifierColumn == "ContentChannelTypeId" && a.EntityTypeQualifierValue == EventDetailsContentChannelTypeId.ToString() && a.Key == startKey );
+                //var endTimeAttr = attr_svc.Queryable().FirstOrDefault( a => a.EntityTypeId == 208 && a.EntityTypeQualifierColumn == "ContentChannelTypeId" && a.EntityTypeQualifierValue == EventDetailsContentChannelTypeId.ToString() && a.Key == endKey );
+                //var roomAttr = attr_svc.Queryable().FirstOrDefault( a => a.EntityTypeId == 208 && a.EntityTypeQualifierColumn == "ContentChannelTypeId" && a.EntityTypeQualifierValue == EventDetailsContentChannelTypeId.ToString() && a.Key == roomKey );
+                //var eventDateAttr = attr_svc.Queryable().FirstOrDefault( a => a.EntityTypeId == 208 && a.EntityTypeQualifierColumn == "ContentChannelTypeId" && a.EntityTypeQualifierValue == EventDetailsContentChannelTypeId.ToString() && a.Key == dateKey );
+                //var sBufferAttr = attr_svc.Queryable().FirstOrDefault( a => a.EntityTypeId == 208 && a.EntityTypeQualifierColumn == "ContentChannelTypeId" && a.EntityTypeQualifierValue == EventDetailsContentChannelTypeId.ToString() && a.Key == sBufferKey );
+                //var eBufferAttr = attr_svc.Queryable().FirstOrDefault( a => a.EntityTypeId == 208 && a.EntityTypeQualifierColumn == "ContentChannelTypeId" && a.EntityTypeQualifierValue == EventDetailsContentChannelTypeId.ToString() && a.Key == eBufferKey );
+                //var opsInvAttr = attr_svc.Queryable().FirstOrDefault( a => a.EntityTypeId == 208 && a.EntityTypeQualifierColumn == "ContentChannelTypeId" && a.EntityTypeQualifierValue == EventDetailsContentChannelTypeId.ToString() && a.Key == opsInvKey );
+                //var isSameAttr = attr_svc.Get( IsSameAttrGuid );
+                //if ( startTimeAttr != null && endTimeAttr != null && roomAttr != null && eventDateAttr != null && isSameAttr != null )
+                //{
+                //    var startTimes = av_svc.Queryable().Where( av => av.AttributeId == startTimeAttr.Id );
+                //    var endTimes = av_svc.Queryable().Where( av => av.AttributeId == endTimeAttr.Id );
+                //    var rooms = av_svc.Queryable().Where( av => av.AttributeId == roomAttr.Id );
+                //    var dates = av_svc.Queryable().Where( av => av.AttributeId == eventDateAttr.Id );
+                //    var isSameVals = av_svc.Queryable().Where( av => av.AttributeId == isSameAttr.Id );
+                //    var sBuffers = av_svc.Queryable().Where( av => av.AttributeId == sBufferAttr.Id );
+                //    var eBuffers = av_svc.Queryable().Where( av => av.AttributeId == eBufferAttr.Id );
+                //    var inventory = av_svc.Queryable().Where( av => av.AttributeId == opsInvAttr.Id );
+                //    items = qryItems.ToList().Select( i =>
+                //    {
+                //        if ( i.AttributeValues == null )
+                //        {
+                //            i.AttributeValues = new Dictionary<string, AttributeValueCache>();
+                //        }
+                //        var eventDate = qryEventAttrs.FirstOrDefault( q => q.EntityId == i.Id );
+                //        if ( eventDate != null )
+                //        {
+                //            i.AttributeValues.Add( eventAttr.Key, new AttributeValueCache() { Value = eventDate.Value, AttributeId = eventAttr.Id } );
+                //        }
+                //        var isSame = isSameVals.FirstOrDefault( q => q.EntityId == i.Id );
+                //        if ( isSame != null )
+                //        {
+                //            i.AttributeValues.Add( isSameAttr.Key, new AttributeValueCache() { Value = isSame.Value, AttributeId = isSameAttr.Id } );
+                //        }
+                //        i.ChildItems = i.ChildItems.Where( ci => ci.ChildContentChannelItem.ContentChannelId == EventDetailsContentChannelId ).Select( ci =>
+                //          {
+                //              if ( ci.ChildContentChannelItem.AttributeValues == null )
+                //              {
+                //                  ci.ChildContentChannelItem.AttributeValues = new Dictionary<string, AttributeValueCache>();
+                //              }
+                //              var date = dates.FirstOrDefault( q => q.EntityId == ci.ChildContentChannelItem.Id );
+                //              if ( date != null )
+                //              {
+                //                  ci.ChildContentChannelItem.AttributeValues.Add( eventDateAttr.Key, new AttributeValueCache() { Value = date.Value, AttributeId = eventDateAttr.Id } );
+                //              }
+                //              var startTime = startTimes.FirstOrDefault( q => q.EntityId == ci.ChildContentChannelItem.Id );
+                //              if ( startTime != null )
+                //              {
+                //                  ci.ChildContentChannelItem.AttributeValues.Add( startTimeAttr.Key, new AttributeValueCache() { Value = startTime.Value, AttributeId = startTimeAttr.Id } );
+                //              }
+                //              var endTime = endTimes.FirstOrDefault( q => q.EntityId == ci.ChildContentChannelItem.Id );
+                //              if ( endTime != null )
+                //              {
+                //                  ci.ChildContentChannelItem.AttributeValues.Add( endTimeAttr.Key, new AttributeValueCache() { Value = endTime.Value, AttributeId = endTimeAttr.Id } );
+                //              }
+                //              var room = rooms.FirstOrDefault( q => q.EntityId == ci.ChildContentChannelItem.Id );
+                //              if ( room != null )
+                //              {
+                //                  ci.ChildContentChannelItem.AttributeValues.Add( roomAttr.Key, new AttributeValueCache() { Value = room.Value, AttributeId = roomAttr.Id } );
+                //              }
+                //              else
+                //              {
+                //                  //Need to be able to filter out requests without rooms
+                //                  ci.ChildContentChannelItem.AttributeValues.Add( roomAttr.Key, new AttributeValueCache() { Value = "", AttributeId = roomAttr.Id } );
+                //              }
+                //              var sBuffer = sBuffers.FirstOrDefault( q => q.EntityId == ci.ChildContentChannelItem.Id );
+                //              if ( sBuffer != null )
+                //              {
+                //                  ci.ChildContentChannelItem.AttributeValues.Add( sBufferAttr.Key, new AttributeValueCache() { Value = sBuffer.Value, AttributeId = sBufferAttr.Id } );
+                //              }
+                //              var eBuffer = eBuffers.FirstOrDefault( q => q.EntityId == ci.ChildContentChannelItem.Id );
+                //              if ( eBuffer != null )
+                //              {
+                //                  ci.ChildContentChannelItem.AttributeValues.Add( eBufferAttr.Key, new AttributeValueCache() { Value = eBuffer.Value, AttributeId = eBufferAttr.Id } );
+                //              }
+                //              var invItems = inventory.FirstOrDefault( q => q.EntityId == ci.ChildContentChannelItem.Id );
+                //              if ( invItems != null )
+                //              {
+                //                  ci.ChildContentChannelItem.AttributeValues.Add( opsInvAttr.Key, new AttributeValueCache() { Value = invItems.Value, AttributeId = opsInvAttr.Id } );
+                //              }
 
-                              return ci;
-                          } ).ToList();
-                        return i;
-                    } ).Where( i => !i.ChildItems.Any( ci => ci.ChildContentChannelItem.AttributeValues[roomAttr.Key].Value == "" ) ).ToList();
-                }
+                //              return ci;
+                //          } ).ToList();
+                //        return i;
+                //    } ).Where( i => !i.ChildItems.Any( ci => ci.ChildContentChannelItem.AttributeValues[roomAttr.Key].Value == "" ) ).ToList();
+                //}
+                items = qryItems.ToList();
             }
             return items;
+        }
+
+        /// <summary>
+        /// Determines if the attribute should be included.
+        /// </summary>
+        /// <param name="attribute">The attribute to be checked.</param>
+        /// <returns><c>true</c> if the attribute should be included, <c>false</c> otherwise.</returns>
+        private bool IsAttributeIncludedForExisting( AttributeCache attribute )
+        {
+            var keys = new List<string>() { "Rooms", "StartTime", "EndTime", "StartBuffer", "EndBuffer", "IsSame", "EventDates", "EventDate", "OpsInventory" };
+            return keys.Contains( attribute.Key );
         }
 
         private FormResponse SaveRequest( ContentChannelItemBag viewModel, List<ContentChannelItemBag> events, bool isSubmission )
@@ -1448,6 +1497,13 @@ namespace Rock.Blocks.Plugins.EventForm
             Guid eventDatesAttrGuid = Guid.Empty;
             Guid requestStatusAttrGuid = Guid.Empty;
             Guid isSameAttrGuid = Guid.Empty;
+            Guid datasetGuid = Guid.Empty;
+
+            if ( Guid.TryParse( GetAttributeValue( AttributeKey.Configuration ), out datasetGuid ) )
+            {
+                var dataset = new PersistedDatasetService( context ).Get( datasetGuid );
+                config = JsonConvert.DeserializeObject<EventFormConfig>( dataset.ResultData );
+            }
             if ( Guid.TryParse( GetAttributeValue( AttributeKey.EventContentChannel ), out eventCCGuid ) )
             {
                 ContentChannel cc = new ContentChannelService( context ).Get( eventCCGuid );
@@ -1887,8 +1943,8 @@ namespace Rock.Blocks.Plugins.EventForm
             public ContentChannelItemBag request { get; set; }
             public ContentChannelItemBag originalRequest { get; set; }
             public List<ContentChannelItemBag> events { get; set; }
-            public List<ContentChannelItem> existing { get; set; }
-            public List<ContentChannelItemAssociation> existingDetails { get; set; }
+            public List<ContentChannelItemBag> existing { get; set; }
+            public List<ContentChannelItemAssociationBag> existingDetails { get; set; }
             public bool isSuperUser { get; set; }
             public bool isEventAdmin { get; set; }
             public bool isRoomAdmin { get; set; }

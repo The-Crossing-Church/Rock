@@ -111,7 +111,7 @@ export default defineComponent({
       //Reference the values so the computed re-generates on change
       let startBuffer = this.e?.attributeValues?.StartBuffer ? parseInt(this.e?.attributeValues?.StartBuffer) : 0
       let endBuffer = this.e?.attributeValues?.EndBuffer ? parseInt(this.e?.attributeValues?.EndBuffer) : 0
-      let existingRequests = JSON.parse(JSON.stringify(this.existing))
+      let existingRequests = this.existing //JSON.parse(JSON.stringify(this.existing))
 
       if(this.request?.attributeValues?.IsSame == "True") {
         dates = this.request.attributeValues.EventDates.split(",").map(d => d.trim())
@@ -122,27 +122,27 @@ export default defineComponent({
         if(e.idKey == this.request?.idKey || e.idKey == this.originalRequest?.idKey) {
           return false
         }
-        let intersect = e.attributeValues?.EventDates.value.split(",").map((d: string) => d.trim()).filter((date: string) => dates.includes(date))
+        let intersect = e.attributeValues?.EventDates.split(",").map((d: string) => d.trim()).filter((date: string) => dates.includes(date))
         if(intersect && intersect.length > 0) {
           // console.log("Intersecting Dates: " + e.title)
           // console.log(intersect)
           //Filter to events object for the matching dates
           let events = [] as any[]
-          if(e.attributeValues?.IsSame.value == "True") {
+          if(e.attributeValues?.IsSame == "True") {
             events = e.childItems
           } else {
-            events = e.childItems.filter((child: any) => dates.includes(child.childContentChannelItem.attributeValues?.EventDate.value.substring(0, 10))) 
+            events = e.childItems.filter((child: any) => dates.includes(child.childContentChannelItem.attributeValues?.EventDate.substring(0, 10))) 
           }
           // console.log(e)
           // console.log(events)
           //Check if the times overlap
           let overlaps = false
-          if(e.attributeValues?.IsSame.value == 'True') {
+          if(e.attributeValues?.IsSame == 'True') {
             intersect.forEach((date: string) => {
-              let cdStartBuffer = events[0].childContentChannelItem.attributeValues?.StartBuffer && events[0].childContentChannelItem.attributeValues?.StartBuffer?.value ? parseInt(events[0].childContentChannelItem.attributeValues?.StartBuffer.value) : 0
-              let cdStart = DateTime.fromFormat(`${date} ${events[0].childContentChannelItem.attributeValues?.StartTime.value}`, `yyyy-MM-dd HH:mm:ss`).minus({ minutes: cdStartBuffer })
-              let cdEndBuffer = events[0].childContentChannelItem.attributeValues?.EndBuffer && events[0].childContentChannelItem.attributeValues?.EndBuffer?.value ? parseInt(events[0].childContentChannelItem.attributeValues?.EndBuffer.value) : 0
-              let cdEnd = DateTime.fromFormat(`${date} ${events[0].childContentChannelItem.attributeValues?.EndTime.value}`, `yyyy-MM-dd HH:mm:ss`).plus({ minutes: cdEndBuffer }).minus({ minutes: 1 })
+              let cdStartBuffer = events[0].childContentChannelItem.attributeValues?.StartBuffer && events[0].childContentChannelItem.attributeValues?.StartBuffer ? parseInt(events[0].childContentChannelItem.attributeValues?.StartBuffer) : 0
+              let cdStart = DateTime.fromFormat(`${date} ${events[0].childContentChannelItem.attributeValues?.StartTime}`, `yyyy-MM-dd HH:mm:ss`).minus({ minutes: cdStartBuffer })
+              let cdEndBuffer = events[0].childContentChannelItem.attributeValues?.EndBuffer && events[0].childContentChannelItem.attributeValues?.EndBuffer ? parseInt(events[0].childContentChannelItem.attributeValues?.EndBuffer) : 0
+              let cdEnd = DateTime.fromFormat(`${date} ${events[0].childContentChannelItem.attributeValues?.EndTime}`, `yyyy-MM-dd HH:mm:ss`).plus({ minutes: cdEndBuffer }).minus({ minutes: 1 })
               let cRange = Interval.fromDateTimes(cdStart, cdEnd)
 
               let eStart = DateTime.fromFormat(`${date} ${this.e?.attributeValues?.StartTime}`, `yyyy-MM-dd HH:mm:ss`).minus({ minutes: startBuffer })
@@ -157,12 +157,12 @@ export default defineComponent({
             })
           } else {
             events = events.filter((event: any) => {
-              let date = event.childContentChannelItem.attributeValues?.EventDate?.value.substring(0, 10).trim()
+              let date = event.childContentChannelItem.attributeValues?.EventDate?.substring(0, 10).trim()
               if(intersect.includes(date)) {
-                let cdStartBuffer = event.childContentChannelItem.attributeValues?.StartBuffer && event.childContentChannelItem.attributeValues?.StartBuffer?.value ? parseInt(event.childContentChannelItem.attributeValues?.StartBuffer.value) : 0
-                let cdStart = DateTime.fromFormat(`${date} ${event.childContentChannelItem.attributeValues?.StartTime.value}`, `yyyy-MM-dd HH:mm:ss`).minus({ minutes: cdStartBuffer })
-                let cdEndBuffer = event.childContentChannelItem.attributeValues?.EndBuffer && event.childContentChannelItem.attributeValues?.EndBuffer?.value ? parseInt(event.childContentChannelItem.attributeValues?.EndBuffer.value) : 0
-                let cdEnd = DateTime.fromFormat(`${date} ${event.childContentChannelItem.attributeValues?.EndTime.value}`, `yyyy-MM-dd HH:mm:ss`).plus({ minutes: cdEndBuffer }).minus({ minutes: 1 })
+                let cdStartBuffer = event.childContentChannelItem.attributeValues?.StartBuffer && event.childContentChannelItem.attributeValues?.StartBuffer ? parseInt(event.childContentChannelItem.attributeValues?.StartBuffer) : 0
+                let cdStart = DateTime.fromFormat(`${date} ${event.childContentChannelItem.attributeValues?.StartTime}`, `yyyy-MM-dd HH:mm:ss`).minus({ minutes: cdStartBuffer })
+                let cdEndBuffer = event.childContentChannelItem.attributeValues?.EndBuffer && event.childContentChannelItem.attributeValues?.EndBuffer ? parseInt(event.childContentChannelItem.attributeValues?.EndBuffer) : 0
+                let cdEnd = DateTime.fromFormat(`${date} ${event.childContentChannelItem.attributeValues?.EndTime}`, `yyyy-MM-dd HH:mm:ss`).plus({ minutes: cdEndBuffer }).minus({ minutes: 1 })
                 let cRange = Interval.fromDateTimes(cdStart, cdEnd)
            
                 let eStart = DateTime.fromFormat(`${date} ${this.e?.attributeValues?.StartTime}`, `yyyy-MM-dd HH:mm:ss`).minus({ minutes: startBuffer })
@@ -189,7 +189,10 @@ export default defineComponent({
       let existingRooms = [] as any[]
       existingOnDate?.forEach((e: any) => {
         e.childItems.forEach((ev: any) => {
-          existingRooms.push(...ev.childContentChannelItem.attributeValues?.Rooms?.value.split(","))
+          if(ev.childContentChannelItem?.attributeValues?.Rooms) {
+            let rms = JSON.parse(ev.childContentChannelItem.attributeValues?.Rooms)
+            existingRooms.push(...rms.value?.split(","))
+          }
         })
       })
       this.rooms?.forEach(l => {

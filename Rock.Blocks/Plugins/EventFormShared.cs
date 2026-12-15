@@ -1005,5 +1005,60 @@ namespace Rock.Blocks.Plugins.EventForm
         public ContentChannelItemBag comment { get; set; }
         public string createdBy { get; set; }
     }
+
+    public class EventFormConfig
+    {
+        // General
+        public int EventContentChannelTypeId {  get; set; }
+        public int EventContentChannelId {  get; set; }
+        public int EventDetailsContentChannelTypeId {  get; set; }
+        public int EventDetailsContentChannelId {  get; set; }
+        public int SupportServicesTypeId {  get; set; }
+
+        // Pages
+        public int FormPageId { get; set; }
+        public int UserDashboardPageId { get; set; }
+        public int AdminDashboardPageId { get; set; }
+
+        // Lists
+        public int LocationTypeId { get; set; }
+        public int MinistryTypeId { get; set; }
+        public int BudgetsTypeId { get; set; }
+        public int OPSInventoryTypeId { get; set; }
+        public int DrinksTypeId { get; set; }
+        public int VendorsTypeId { get; set; }
+
+        // Matricies
+        public int OPSInventoryMatrixId { get; set; }
+        public int DiscountCodeMatrixId { get; set; }
+        public int RegistrationQuestionsMatrixId { get; set; }
+
+        // Security
+        public int OPSManagerRoleId { get; set; }
+        public int RoomManagerRoleId { get; set; }
+        public int MinistryAdminRoleId { get; set; }
+
+        // Sharing
+        public int SharingGroupTypeId { get; set; }
+        public string SharedWithAttrKey { get; set; }
+
+        // Attributes
+        public string RequestStatusAttrKey { get; set; }
+        public string EventDatesAttrKey { get; set; }
+        public string IsSameAttrKey { get; set; }
+        public string EventDateAttrKey { get; set; }
+        public string StartTimeAttrKey { get; set; }
+        public string StartBufferAttrKey { get; set; }
+        public string EndTimeAttrKey { get; set; }
+        public string EndBufferAttrKey { get; set; }
+        public string OPSInventoryAttrKey { get; set; }
+        public string RoomSetupAttrKey { get; set; }
+        public string DiscountCodeAttrKey { get; set; }
+        public string RegistrationQuestionsAttrKey { get; set; }
+        public List<string> ExistingRequestAttributeKeys { get; set; }
+        public List<string> AdminDashboardAttributeKeys { get; set; }
+        public List<string> UserDashboardAttributeKeys { get; set; }
+        public List<string> SSPDashboardAttributeKeys { get; set; }
+    }
     #endregion
 }
