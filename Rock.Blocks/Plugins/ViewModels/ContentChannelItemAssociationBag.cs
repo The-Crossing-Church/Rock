@@ -50,6 +50,11 @@ namespace Rock.Blocks.Plugins.ViewModels
         public int ContentChannelItemId { get; set; }
 
         /// <summary>
+        /// Gets or sets the ChildContentChannelItem
+        /// </summary>
+        public ContentChannelItemBag ChildContentChannelItem { get; set; }
+
+        /// <summary>
         /// Gets or sets the order.
         /// </summary>
         /// <value>
