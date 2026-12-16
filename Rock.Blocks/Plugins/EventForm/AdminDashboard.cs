@@ -284,6 +284,17 @@ namespace Rock.Blocks.Plugins.EventDashboard
                         item.SetAttributeValue( approved[i], changes.GetAttributeValue( approved[i] ) );
                     }
                 }
+                for ( var i = 0; i < denied.Count(); i++ )
+                {
+                    if ( denied[i] == "Title" )
+                    {
+                        changes.Title = item.Title;
+                    }
+                    else
+                    {
+                        changes.SetAttributeValue( denied[i], item.GetAttributeValue( denied[i] ) );
+                    }
+                }
                 List<String> resources = new List<string>();
                 if ( item.GetAttributeValue( "NeedsSpace" ) == "True" )
                 {
@@ -327,6 +338,8 @@ namespace Rock.Blocks.Plugins.EventDashboard
                 }
                 item.SetAttributeValue( "RequestType", String.Join( ",", resources ) );
                 item.SaveAttributeValues();
+                changes.SetAttributeValue( "RequestType", String.Join( ",", resources ) );
+                changes.SaveAttributeValues();
 
                 //Event Details Approved Changes
                 details.LoadAttributes();
@@ -342,7 +355,12 @@ namespace Rock.Blocks.Plugins.EventDashboard
                         {
                             details[i].SetAttributeValue( eventChanges.approvedAttrs[k], detailChanges.GetAttributeValue( eventChanges.approvedAttrs[k] ) );
                         }
+                        for ( var k = 0; k < eventChanges.deniedAttrs.Count(); k++ )
+                        {
+                            detailChanges.SetAttributeValue( eventChanges.deniedAttrs[k], details[i].GetAttributeValue( eventChanges.deniedAttrs[k] ) );
+                        }
                         details[i].SaveAttributeValues();
+                        detailChanges.SaveAttributeValues();
                     }
                 }
                 rockContext.SaveChanges();
