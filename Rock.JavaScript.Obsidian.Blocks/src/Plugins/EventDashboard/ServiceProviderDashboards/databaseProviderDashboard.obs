@@ -481,8 +481,24 @@ export default defineComponent({
         request.childItems.forEach(detail => {
           Object.keys(detail.attributeValues).forEach(key => {
             if(detail.attributeValues[key] != detail.changes.attributeValues[key]) {
-              if(detail.attributes[key] && detail.attributes[key].categories?.length > 0) {
-                updatedAttributeCategories.push(...detail.attributes[key].categories.map(c => c.name))
+              if(key == 'AdditionalSetupImages') {
+                let matrix = JSON.parse(detail.attributeValues[key])
+                let items = []
+                let chgMatrix = JSON.parse(detail.changes.attributeValues[key] ? detail.changes.attributeValues[key] : "{}")
+                let chgItems = []
+                if(matrix.matrixItems) {
+                  items = matrix.matrixItems.map(mi => mi.editValues.Image)
+                }
+                if(chgMatrix.matrixItems) {
+                  chgItems = chgMatrix.matrixItems.map(mi => mi.editValues.Image)
+                }
+                if(JSON.stringify(items) != JSON.stringify(chgItems)) {
+                  updatedAttributeCategories.push(...detail.attributes[key].categories.map(c => c.name))
+                }
+              } else {
+                if(detail.attributes[key] && detail.attributes[key].categories?.length > 0) {
+                  updatedAttributeCategories.push(...detail.attributes[key].categories.map(c => c.name))
+                }
               }
             }
           })

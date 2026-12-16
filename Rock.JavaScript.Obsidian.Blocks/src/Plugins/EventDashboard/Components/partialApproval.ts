@@ -110,6 +110,21 @@ export default defineComponent({
               if(this.request.childItems[i].changes && this.request.childItems[i].changes.attributeValues[key] != this.request.childItems[i].attributeValues[key]) {
                 attrItem.changeValue = this.request.childItems[i].changes.attributeValues[key]
               }
+              if(key == 'AdditionalSetupImages') {
+                let matrix = JSON.parse(attrItem.value)
+                let items = []
+                let chgMatrix = JSON.parse(attrItem.changeValue ? attrItem.changeValue : "{}")
+                let chgItems = []
+                if(matrix.matrixItems) {
+                  items = matrix.matrixItems.map(mi => mi.editValues.Image)
+                }
+                if(chgMatrix.matrixItems) {
+                  chgItems = chgMatrix.matrixItems.map(mi => mi.editValues.Image)
+                }
+                if(JSON.stringify(items) == JSON.stringify(chgItems)) {
+                  attrItem.changeValue = null
+                }
+              }
               if(attrItem.changeValue != null && attrItem.value != attrItem.changeValue) {
                 let existing = item.sections.map((s: any) => { return s.category }).indexOf(categories[0])
                 if(existing >= 0) {
