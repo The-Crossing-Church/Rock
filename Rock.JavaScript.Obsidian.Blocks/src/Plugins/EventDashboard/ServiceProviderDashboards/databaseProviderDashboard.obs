@@ -461,6 +461,11 @@ export default defineComponent({
                 let idx = this.viewModel?.pending.map((r: any) => r.idKey).indexOf(this.selected.idKey)
                 if(idx && this.viewModel?.pending) {
                   let events = this.viewModel.pending.splice(idx, 1)
+                  let pending = this.viewModel.pending
+                  this.viewModel.pending = null
+                  setTimeout(() => {
+                    this.viewModel.pending = pending
+                  }, 500)
                   if(events) {
                     this.viewModel?.events.push(...events)
                   }

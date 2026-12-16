@@ -191,7 +191,11 @@ export default defineComponent({
   watch: {
     events: { 
       handler(val) {
-        this.loading = false
+        if(val) {
+          this.loading = false
+        } else {
+          this.loading = true
+        }
       }, 
       deep: true
     }
