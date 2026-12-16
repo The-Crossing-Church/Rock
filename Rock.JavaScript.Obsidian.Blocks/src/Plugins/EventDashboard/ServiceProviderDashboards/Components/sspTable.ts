@@ -14,195 +14,196 @@ import DateRangePicker from "@Obsidian/Controls/dateRangePicker.obs"
 import PersonPicker from "@Obsidian/Controls/personPicker.obs"
 import DropDownList from "@Obsidian/Controls/dropDownList.obs"
 import Grid, { Column, TextColumn, DateColumn, PersonColumn, textValueFilter, dateValueFilter, pickExistingValueFilter } from "@Obsidian/Controls/grid"
-import event from "../../../EventCalendar/Components/event"
 
 export default defineComponent({
-    name: "EventDashboard.Components.SSP.RequestTable",
-    components: {
-      "rck-text": RockText,
-      "rck-lbl": RockLabel,
-      "rck-field": RockField,
-      "rck-date-range": DateRangePicker,
-      "rck-person": PersonPicker,
-      "rck-btn": RockButton,
-      "rck-grid": Grid,
-      "rck-col": Column,
-      "rck-col-txt": TextColumn,
-      "rck-col-dt": DateColumn,
-      "rck-col-per": PersonColumn,
-      "rck-ddl": DropDownList,
-      "tcc-ddl": TCCDropDownList,
-      "tcc-grid": GridAction,
-    },
-    props: {
-      events: Array as PropType<ContentChannelItemBag[]>,
-      defaultFilters: Object as any,
-      option: String,
-      openByDefault: Boolean,
-      users: Array as PropType<any[]>,
-      resources: Array as PropType<any[]>,
-      ministryAttr: Object as PropType<PublicAttributeBag>,
-      editCategories: Array
-    },
-    setup() {
+  name: "EventDashboard.Components.SSP.RequestTable",
+  components: {
+    "rck-text": RockText,
+    "rck-lbl": RockLabel,
+    "rck-field": RockField,
+    "rck-date-range": DateRangePicker,
+    "rck-person": PersonPicker,
+    "rck-btn": RockButton,
+    "rck-grid": Grid,
+    "rck-col": Column,
+    "rck-col-txt": TextColumn,
+    "rck-col-dt": DateColumn,
+    "rck-col-per": PersonColumn,
+    "rck-ddl": DropDownList,
+    "tcc-ddl": TCCDropDownList,
+    "tcc-grid": GridAction,
+  },
+  props: {
+    events: Array as PropType<ContentChannelItemBag[]>,
+    defaultFilters: Object as any,
+    option: String,
+    openByDefault: Boolean,
+    users: Array as PropType<any[]>,
+    resources: Array as PropType<any[]>,
+    ministryAttr: Object as PropType<PublicAttributeBag>,
+    editCategories: Array
+  },
+  setup() {
 
+  },
+  data() {
+    return {
+      rules: rules,
+      helper: helper,
+      filters: {
+        title: "",
+        statuses: [] as string[],
+        resources: [] as string[],
+        ministry: "",
+        submitter: "",
+        eventDates:  { lowerValue: "", upperValue: "" },
+        eventModified: { lowerValue: "", upperValue: "" }
+      },
+      textValueFilter: textValueFilter,
+      dateValueFilter: dateValueFilter,
+      pickExistingValueFilter: pickExistingValueFilter,
+      loading: true,
+      defaultClass: "",
+    }
+  },
+  computed: {
+    filterCollapseId() {
+      return this.option?.replace(" ", "") + "filterCollapse"
     },
-    data() {
-        return {
-          rules: rules,
-          helper: helper,
-          filters: {
-            title: "",
-            statuses: [] as string[],
-            resources: [] as string[],
-            ministry: "",
-            submitter: "",
-            eventDates:  { lowerValue: "", upperValue: "" },
-            eventModified: { lowerValue: "", upperValue: "" }
-          },
-          textValueFilter: textValueFilter,
-          dateValueFilter: dateValueFilter,
-          pickExistingValueFilter: pickExistingValueFilter,
-          loading: true,
-          defaultClass: "",
-        };
+    filterCollapseSelector() {
+      return '#' + this.filterCollapseId
     },
-    computed: {
-      filterCollapseId() {
-        return this.option?.replace(" ", "") + "filterCollapse"
-      },
-      filterCollapseSelector() {
-        return '#' + this.filterCollapseId
-      },
-      collapseId() {
-        return this.option?.replace(" ", "") + "Collapse"
-      },
-      collapseSelector() {
-        return '#' + this.collapseId
-      },
-      filteredEvents() {
-        let events = this.events
-        
-        if(this.filters.title) {
-          events = events?.filter((e: any) => e.title.toLowerCase().includes(this.filters.title.toLowerCase()))
-        }
+    collapseId() {
+      return this.option?.replace(" ", "") + "Collapse"
+    },
+    collapseSelector() {
+      return '#' + this.collapseId
+    },
+    filteredEvents() {
+      let events = this.events
+      
+      if(this.filters.title) {
+        events = events?.filter((e: any) => e.title.toLowerCase().includes(this.filters.title.toLowerCase()))
+      }
 
-        if(this.filters.ministry) {
-          let min = JSON.parse(this.filters.ministry)
-          if(min.text) {
-            console.log('has ministry text')
-            events = events?.filter((e: any) => e.attributeValues.Ministry == min.text)
-          }
-        }
-
-        if(this.filters.submitter) {
-          events = events?.filter((e: any) => e.createdBy.toLowerCase().includes(this.filters.submitter.toLowerCase()) || e.modifiedBy.toLowerCase().includes(this.filters.submitter.toLowerCase()))
-        }
-
-        if(this.filters.resources && this.filters.resources.length > 0) {
+      if(this.filters.ministry) {
+        let min = JSON.parse(this.filters.ministry.toLowerCase())
+        if(min.text) {
           events = events?.filter((e: any) => {
-            let res = e.attributeValues.RequestType.split(',')
-            let intersects = false
-            res.forEach((r: string) => {
-              if(this.filters.resources.includes(r)) {
-                intersects = true
-              }
-            })
-            return intersects
+            let eventMin = JSON.parse(e.attributeValues.Ministry.toLowerCase())
+            return eventMin.value == min.value
           })
         }
+      }
 
-        if(this.filters.eventDates && (this.filters.eventDates.lowerValue || this.filters.eventDates.upperValue)) {
-          let lower = this.filters.eventDates.lowerValue ? DateTime.fromFormat(this.filters.eventDates.lowerValue, "yyyy-MM-dd") : DateTime.fromFormat("2010-01-01", "yyyy-MM-dd")
-          let upper = this.filters.eventDates.upperValue ? DateTime.fromFormat(this.filters.eventDates.upperValue, "yyyy-MM-dd") : DateTime.fromFormat("2100-01-01", "yyyy-MM-dd")
-          let interval = Interval.fromDateTimes(lower, upper)
-          events = events?.filter((e: any) => {
-            let dates = e.attributeValues.EventDates.split(',')
-            let inRange = false
-            dates.forEach((d: string) => {
-              let dt = DateTime.fromFormat(d, "yyyy-MM-dd")
-              if(interval.contains(dt)) {
-                inRange = true
-              }
-            })
-            return inRange
-          })
-        }
+      if(this.filters.submitter) {
+        events = events?.filter((e: any) => e.createdBy.toLowerCase().includes(this.filters.submitter.toLowerCase()) || e.modifiedBy.toLowerCase().includes(this.filters.submitter.toLowerCase()))
+      }
 
-        return events
-      }
-    },
-    methods: {
-      formatDateTime(date: any): string {
-        if(date) {
-          return DateTime.fromISO(date).toFormat("MM/dd/yyyy hh:mm a");
-        }
-        return ""
-      },
-      formatDates(dates: string): string {
-        if(dates) {
-          let dateArray = dates.split(",").map((d: string) => DateTime.fromFormat(d.trim(), "yyyy-MM-dd").toFormat("MM/dd/yyyy"))
-          return dateArray.join(", ")
-        }
-        return ""
-      },
-      clearFilters() {
-        this.filters = {
-          title: "",
-          statuses: [],
-          resources: [] as string[],
-          ministry: "",
-          submitter: "",
-          eventDates:  { lowerValue: "", upperValue: "" },
-          eventModified: { lowerValue: "", upperValue: "" }
-        }
-      },
-      updateFromGridAction(id: number, status: string) {
-        this.$emit("updatestatus", id, status)
-      },
-      addBuffer(id: number) {
-        this.$emit("addbuffer", id)
-      },
-      selectItem(item: any) {
-        this.$emit("selectitem", item)
-      },
-    //   filter() {
-    //     this.loading = true
-    //     this.$emit("filter", this.option?.replace(" ", ""), this.filters)
-    //   },
-      getIsValid(r: any) {
-        return r?.attributeValues?.RequestIsValid == 'True'
-      },
-      getSubmitter(id: number) {
-        if(this.users && this.users.length > 0) {
-          let submitter = this.users.filter(u => {
-            return u.primaryAliasId == id
+      if(this.filters.resources && this.filters.resources.length > 0) {
+        events = events?.filter((e: any) => {
+          let res = e.attributeValues.RequestType.split(',')
+          let intersects = false
+          res.forEach((r: string) => {
+            if(this.filters.resources.includes(r)) {
+              intersects = true
+            }
           })
-          if(submitter) {
-            return submitter[0].fullName
-          }
+          return intersects
+        })
+      }
+
+      if(this.filters.eventDates && (this.filters.eventDates.lowerValue || this.filters.eventDates.upperValue)) {
+        let lower = this.filters.eventDates.lowerValue ? DateTime.fromFormat(this.filters.eventDates.lowerValue, "yyyy-MM-dd") : DateTime.fromFormat("2010-01-01", "yyyy-MM-dd")
+        let upper = this.filters.eventDates.upperValue ? DateTime.fromFormat(this.filters.eventDates.upperValue, "yyyy-MM-dd") : DateTime.fromFormat("2100-01-01", "yyyy-MM-dd")
+        let interval = Interval.fromDateTimes(lower, upper)
+        events = events?.filter((e: any) => {
+          let dates = e.attributeValues.EventDates.split(',')
+          let inRange = false
+          dates.forEach((d: string) => {
+            let dt = DateTime.fromFormat(d, "yyyy-MM-dd")
+            if(interval.contains(dt)) {
+              inRange = true
+            }
+          })
+          return inRange
+        })
+      }
+
+      return events
+    }
+  },
+  methods: {
+    formatDateTime(date: any): string {
+      if(date) {
+        return DateTime.fromISO(date).toFormat("MM/dd/yyyy hh:mm a");
+      }
+      return ""
+    },
+    formatDates(dates: string): string {
+      if(dates) {
+        let dateArray = dates.split(",").map((d: string) => DateTime.fromFormat(d.trim(), "yyyy-MM-dd").toFormat("MM/dd/yyyy"))
+        return dateArray.join(", ")
+      }
+      return ""
+    },
+    clearFilters() {
+      this.filters = {
+        title: "",
+        statuses: [],
+        resources: [] as string[],
+        ministry: "",
+        submitter: "",
+        eventDates:  { lowerValue: "", upperValue: "" },
+        eventModified: { lowerValue: "", upperValue: "" }
+      }
+    },
+    updateFromGridAction(id: number, status: string) {
+      this.$emit("updatestatus", id, status)
+    },
+    addBuffer(id: number) {
+      this.$emit("addbuffer", id)
+    },
+    selectItem(item: any) {
+      this.$emit("selectitem", item)
+    },
+  //   filter() {
+  //     this.loading = true
+  //     this.$emit("filter", this.option?.replace(" ", ""), this.filters)
+  //   },
+    getIsValid(r: any) {
+      return r?.attributeValues?.RequestIsValid == 'True'
+    },
+    getSubmitter(id: number) {
+      if(this.users && this.users.length > 0) {
+        let submitter = this.users.filter(u => {
+          return u.primaryAliasId == id
+        })
+        if(submitter) {
+          return submitter[0].fullName
         }
-      },
-      updateSupportService(statusKey: string, value: string, idKey: string){
-        this.$emit('updateSupportServiceFromGrid', statusKey, value, idKey)
       }
     },
-    watch: {
-      events: { 
-        handler(val) {
-          this.loading = false
-        }, 
-        deep: true
-      }
-    },
-    mounted() {
-      if(this.openByDefault) {
-        this.defaultClass = "collapse in"
-      } else {
-        this.defaultClass = "collapse"
-      }
-    }, 
-    template: `
+    updateSupportService(statusKey: string, value: string, idKey: string){
+      this.$emit('updateSupportServiceFromGrid', statusKey, value, idKey)
+    }
+  },
+  watch: {
+    events: { 
+      handler(val) {
+        this.loading = false
+      }, 
+      deep: true
+    }
+  },
+  mounted() {
+    if(this.openByDefault) {
+      this.defaultClass = "collapse in"
+    } else {
+      this.defaultClass = "collapse"
+    }
+  }, 
+  template: `
 <div style="display: flex; align-items: center;">
   <i class="fa fa-filter mr-2 mb-2 hover fa-lg" data-toggle="collapse" :data-target="filterCollapseSelector" aria-expanded="false" :aria-controls="filterCollapseId"></i>
   <h4 class="text-primary hover" data-toggle="collapse" :data-target="collapseSelector" aria-expanded="false" :aria-controls="collapseId">{{option}}</h4>
