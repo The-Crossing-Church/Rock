@@ -57,6 +57,10 @@ export default defineComponent({
                   if(matrix.matrixItems) {
                     item.changeValue = matrix.matrixItems.map(mi => mi.editValues.Image)
                   }
+                  if(JSON.stringify(item.value) == JSON.stringify(item.changeValue)) {
+                    item.class = ''
+                    item.changeValue = ''
+                  }
                 }
               }
               // if(this.needsCatering && categories.includes("Event Catering")) {
@@ -372,11 +376,12 @@ export default defineComponent({
             <rck-lbl :class="av.class">{{av.attr.name}}</rck-lbl>
             <div class="row mb-2">
               <div class="col col-xs-6">
-                <div v-if="!av.value || av.value.length == 0">Empty</div>
+                <div :class="av.class" v-if="!av.value || av.value.length == 0">Empty</div>
                 <tcc-img v-else v-for="(img, idx) in av.value" :value="img" :key="'img_' + idx"></tcc-img>
               </div>
               <div class="col col-xs-6">
-                <tcc-img v-for="(img, idx) in av.changeValue" :value="img" :key="'new_img_' + idx"></tcc-img>
+                <div class="text-primary" v-if="!av.changeValue || av.changeValue.length == 0">Empty</div>
+                <tcc-img v-else v-for="(img, idx) in av.changeValue" :value="img" :key="'new_img_' + idx"></tcc-img>
               </div>
             </div>
           </div>
@@ -386,7 +391,8 @@ export default defineComponent({
             <div class="form-group static-control">
               <rck-lbl :class="av.class">{{av.attr.name}}</rck-lbl>
               <div>
-                <tcc-img v-for="img in av.value" :value="img" :key="'img_' + idx"></tcc-img>
+                <div v-if="!av.value || av.value.length == 0">Empty</div>
+                <tcc-img v-else v-for="img in av.value" :value="img" :key="'img_' + idx"></tcc-img>
               </div>
             </div>
           </div>
