@@ -418,8 +418,34 @@ export default defineComponent({
             titleClass: "toast-header text-success",
             iconClass: "fas fa-check-circle mr-1" 
           }
-          if(this.selected.attributeValues) {
-            this.selected.attributeValues[statusKey] = value
+          let current = this.viewModel?.pending.filter(e => e.idKey == idKey) as any
+          if(current && current.length > 0) {
+            current = current[0]
+          }
+          if(current.attributeValues) {
+            current.attributeValues[statusKey] = value
+            let hasUnresolved = false
+            this.helper.sectionInfo
+              .filter((s: any) => this.editCategories.includes(s.cat) && s.status && current.attributeValues[s.attr] == 'True')
+              .forEach((s: any) => {
+                if (current.attributeValues[s.status] == "0") {
+                  hasUnresolved = true
+                }
+              })
+            if(!hasUnresolved) {
+              let idx = this.viewModel?.pending.map((r: any) => r.idKey).indexOf(current.idKey)
+              if(idx && this.viewModel?.pending) {
+                let events = this.viewModel.pending.splice(idx, 1)
+                let pending = this.viewModel.pending
+                this.viewModel.pending = null
+                setTimeout(() => {
+                  this.viewModel.pending = pending
+                }, 500)
+                if(events) {
+                  this.viewModel?.events.push(...events)
+                }
+              }
+            }
           }
         }).catch((ex) => {
           this.toast = {
