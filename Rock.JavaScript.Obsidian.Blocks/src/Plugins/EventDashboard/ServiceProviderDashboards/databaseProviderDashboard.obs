@@ -449,6 +449,23 @@ export default defineComponent({
             }
             if(this.selected.attributeValues) {
               this.selected.attributeValues[statusKey] = value
+              let hasUnresolved = false
+              this.helper.sectionInfo
+                .filter((s: any) => this.editCategories.includes(s.cat) && s.status && this.selected.attributeValues[s.attr] == 'True')
+                .forEach((s: any) => {
+                  if (this.selected.attributeValues[s.status] == "0") {
+                    hasUnresolved = true
+                  }
+                })
+              if(!hasUnresolved) {
+                let idx = this.viewModel?.pending.map((r: any) => r.idKey).indexOf(this.selected.idKey)
+                if(idx && this.viewModel?.pending) {
+                  let events = this.viewModel.pending.splice(idx, 1)
+                  if(events) {
+                    this.viewModel?.events.push(...events)
+                  }
+                }
+              }
             }
           }).catch((ex) => {
             this.toast = {
