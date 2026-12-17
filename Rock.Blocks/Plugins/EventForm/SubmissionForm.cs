@@ -1571,6 +1571,7 @@ namespace Rock.Blocks.Plugins.EventForm
 
             ContentChannelItem original = cci_svc.Get( item.Id );
             original.LoadAttributes();
+            string requestStatus = original.GetAttributeValue( "RequestStatus" );
             for ( int i = 0; i < helper.SectionMappings.Count(); i++ )
             {
                 SectionMap section = helper.SectionMappings[i];
@@ -1619,19 +1620,31 @@ namespace Rock.Blocks.Plugins.EventForm
                 {
                     ContentChannelItem details = FromViewModel( events[i] );
                     ContentChannelItem originalDetails = cci_svc.Get( details.Id );
-                    originalDetails.LoadAttributes();
-                    for ( int k = 0; k < remainingRelevantSections.Count(); k++ )
+                    if ( requestStatus == "In Progress" && details.Id == 0 )
                     {
-                        SectionMap section = remainingRelevantSections[k];
-                        var attrs = details.Attributes.Where( kvp => kvp.Value.Categories.Select( cc => cc.Name ).Contains( section.category ) ).Select( kvp => kvp.Key ).ToList();
-                        foreach ( string key in attrs )
+                        originalDetails = cci_svc.Get( events[0].IdKey );
+                    }
+                    originalDetails.LoadAttributes();
+                    if ( originalDetails != null )
+                    {
+                        for ( int k = 0; k < remainingRelevantSections.Count(); k++ )
                         {
-                            if ( originalDetails.GetAttributeValue( key ) != details.GetAttributeValue( key ) )
+                            SectionMap section = remainingRelevantSections[k];
+                            var attrs = details.Attributes.Where( kvp => kvp.Value.Categories.Select( cc => cc.Name ).Contains( section.category ) ).Select( kvp => kvp.Key ).ToList();
+                            foreach ( string key in attrs )
                             {
-                                modifiedSections.Add( section );
-                                break; //At least one change found, no need to continue
+                                if ( originalDetails.GetAttributeValue( key ) != details.GetAttributeValue( key ) )
+                                {
+                                    modifiedSections.Add( section );
+                                    break; //At least one change found, no need to continue
+                                }
                             }
                         }
+                    }
+                    else
+                    {
+                        //Unable to compare to an original request, make all SSPs reconfirm
+                        modifiedSections.AddRange( remainingRelevantSections );
                     }
                 }
             }
