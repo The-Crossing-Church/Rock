@@ -334,7 +334,11 @@ const rules = {
       events.forEach((e: any) => {
         if(e?.attributeValues) {
           if(e.attributeValues.EventDate) {
-            e.date = DateTime.fromFormat(e.attributeValues.EventDate.trim(), 'yyyy-MM-dd')
+            let d = e.attributeValues.EventDate.trim()
+            if(d.includes('T')) {
+              d = d.split('T')[0]
+            }
+            e.date = DateTime.fromFormat(d, 'yyyy-MM-dd')
           } else {
             e.date = firstDate
           }
