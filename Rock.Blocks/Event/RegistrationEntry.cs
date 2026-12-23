@@ -20,7 +20,6 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data.Entity;
 using System.Linq;
-using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
@@ -1600,15 +1599,13 @@ namespace Rock.Blocks.Event
 
             if ( !context.Registration.PersonAliasId.HasValue )
             {
-                // If a match was not found, create a new person.
-                // HTML-encode the registrar's name/email on creation (after matching) so
-                // anonymous input cannot inject markup that later renders to staff.
+                // If a match was not found, create a new person
                 var person = new Person
                 {
-                    FirstName = WebUtility.HtmlEncode( context.Registration.FirstName ),
-                    LastName = WebUtility.HtmlEncode( context.Registration.LastName ),
+                    FirstName = context.Registration.FirstName,
+                    LastName = context.Registration.LastName,
                     IsEmailActive = true,
-                    Email = WebUtility.HtmlEncode( context.Registration.ConfirmationEmail ),
+                    Email = context.Registration.ConfirmationEmail,
                     EmailPreference = EmailPreference.EmailAllowed,
                     RecordTypeValueId = DefinedValueCache.Get( Rock.SystemGuid.DefinedValue.PERSON_RECORD_TYPE_PERSON.AsGuid() ).Id,
                     ConnectionStatusValueId = dvcConnectionStatusId
@@ -3335,12 +3332,10 @@ namespace Rock.Blocks.Event
                         ?? DefinedValueCache.GetId( GetAttributeValue( AttributeKey.ConnectionStatus ).AsGuid() );
                     var dvcRecordStatus = DefinedValueCache.Get( GetAttributeValue( AttributeKey.RecordStatus ).AsGuid() );
 
-                    // If a match was not found, create a new person.
-                    // HTML-encode the registrant's name/email on creation (after matching)
-                    // so anonymous input cannot inject markup that later renders to staff.
+                    // If a match was not found, create a new person
                     person = new Person();
-                    person.FirstName = WebUtility.HtmlEncode( firstName );
-                    person.LastName = WebUtility.HtmlEncode( lastName );
+                    person.FirstName = firstName;
+                    person.LastName = lastName;
                     person.IsEmailActive = true;
                     person.Email = email; // No need to check if the email field is unlocked for editing because this is a new person.
                     person.EmailPreference = EmailPreference.EmailAllowed;
@@ -3554,7 +3549,7 @@ namespace Rock.Blocks.Event
                         case RegistrationPersonFieldType.MiddleName:
                             if ( IsFieldUnlockedForEditing( field, person.MiddleName ) )
                             {
-                                var middleName = WebUtility.HtmlEncode( fieldValue.ToString().Trim() );
+                                var middleName = fieldValue.ToString().Trim();
                                 History.EvaluateChange( personChanges, "Middle Name", person.MiddleName, middleName );
                                 person.MiddleName = middleName;
                             }

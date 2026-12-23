@@ -2993,14 +2993,12 @@ namespace RockWeb.Blocks.Event
             // Make sure there's an actual person associated to registration
             if ( !registration.PersonAliasId.HasValue )
             {
-                // If a match was not found, create a new person.
-                // HTML-encode the registrar's name/email on creation (after matching) so
-                // anonymous input cannot inject markup that later renders to staff.
+                // If a match was not found, create a new person
                 var person = new Person();
-                person.FirstName = System.Net.WebUtility.HtmlEncode( registration.FirstName );
-                person.LastName = System.Net.WebUtility.HtmlEncode( registration.LastName );
+                person.FirstName = registration.FirstName;
+                person.LastName = registration.LastName;
                 person.IsEmailActive = true;
-                person.Email = System.Net.WebUtility.HtmlEncode( registration.ConfirmationEmail );
+                person.Email = registration.ConfirmationEmail;
                 person.EmailPreference = EmailPreference.EmailAllowed;
                 person.RecordTypeValueId = DefinedValueCache.Get( Rock.SystemGuid.DefinedValue.PERSON_RECORD_TYPE_PERSON.AsGuid() ).Id;
                 if ( dvcConnectionStatus != null )
@@ -3265,14 +3263,12 @@ namespace RockWeb.Blocks.Event
                         }
                         else
                         {
-                            // If a match was not found, create a new person.
-                            // HTML-encode the registrant's name/email on creation (after matching)
-                            // so anonymous input cannot inject markup that later renders to staff.
+                            // If a match was not found, create a new person
                             registrantPerson = new Person();
-                            registrantPerson.FirstName = System.Net.WebUtility.HtmlEncode( firstName );
-                            registrantPerson.LastName = System.Net.WebUtility.HtmlEncode( lastName );
+                            registrantPerson.FirstName = firstName;
+                            registrantPerson.LastName = lastName;
                             registrantPerson.IsEmailActive = true;
-                            registrantPerson.Email = System.Net.WebUtility.HtmlEncode( email );
+                            registrantPerson.Email = email;
                             registrantPerson.EmailPreference = EmailPreference.EmailAllowed;
                             registrantPerson.RecordTypeValueId = DefinedValueCache.Get( Rock.SystemGuid.DefinedValue.PERSON_RECORD_TYPE_PERSON.AsGuid() ).Id;
                             if ( dvcConnectionStatus != null )
@@ -3337,7 +3333,7 @@ namespace RockWeb.Blocks.Event
                                     break;
 
                                 case RegistrationPersonFieldType.MiddleName:
-                                    string middleName = System.Net.WebUtility.HtmlEncode( fieldValue.ToString().Trim() );
+                                    string middleName = fieldValue.ToString().Trim();
                                     History.EvaluateChange( personChanges, "Middle Name", registrantPerson.MiddleName, middleName );
                                     registrantPerson.MiddleName = middleName;
                                     break;

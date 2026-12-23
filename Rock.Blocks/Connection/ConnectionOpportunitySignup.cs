@@ -19,7 +19,6 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data.Entity;
 using System.Linq;
-using System.Net;
 
 using Rock.Attribute;
 using Rock.Crm.RecordSource;
@@ -417,7 +416,7 @@ namespace Rock.Blocks.Connection
                 */
                 var opportunity = qry.FirstOrDefault( o => o.Id == opportunityId.Value );
 
-                return opportunity != null && opportunity.IsAuthorized( Rock.Security.Authorization.VIEW, GetCurrentPerson() ) ? opportunity : null;
+                return opportunity != null && opportunity.IsAuthorized( Authorization.VIEW, GetCurrentPerson() ) ? opportunity : null;
             }
         }
 
@@ -556,9 +555,9 @@ namespace Rock.Blocks.Connection
 
                     person = new Person
                     {
-                        FirstName = WebUtility.HtmlEncode( bag.FirstName ),
-                        LastName = WebUtility.HtmlEncode( bag.LastName ),
-                        Email = WebUtility.HtmlEncode( bag.Email ),
+                        FirstName = bag.FirstName,
+                        LastName = bag.LastName,
+                        Email = bag.Email,
                         IsEmailActive = true,
                         EmailPreference = EmailPreference.EmailAllowed,
                         RecordTypeValueId = DefinedValueCache.Get( Rock.SystemGuid.DefinedValue.PERSON_RECORD_TYPE_PERSON ).Id,
@@ -584,7 +583,8 @@ namespace Rock.Blocks.Connection
                 var connectionRequest = new ConnectionRequest
                 {
                     PersonAliasId = person.PrimaryAliasId.Value,
-                    Comments = WebUtility.HtmlEncode( bag.Comments ?? string.Empty ),
+                    // Rock does not validate this field on save. Strict mode is not used because it drops text after a "<".
+                    Comments = ( bag.Comments ?? string.Empty ).SanitizeHtml( strict: false ),
                     ConnectionOpportunityId = opportunity.Id,
                     ConnectionTypeId = opportunity.ConnectionTypeId,
                     ConnectionState = ConnectionState.Active,
