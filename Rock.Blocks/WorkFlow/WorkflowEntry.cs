@@ -347,6 +347,13 @@ namespace Rock.Blocks.Workflow
         {
             var workflowId = PageParameter( PageParameterKey.WorkflowId ).AsIntegerOrNull();
             var workflowGuid = PageParameter( PageParameterKey.WorkflowGuid ).AsGuidOrNull();
+            var requestedWorkflowType = LoadWorkflowTypeCache();
+
+            if ( requestedWorkflowType != null && CheckAndProcessLoginRequired( requestedWorkflowType ) )
+            {
+                return null;
+            }
+
             var workflow = LoadWorkflow( workflowId, workflowGuid, out var errorMessage );
 
             if ( workflow == null )
@@ -355,11 +362,6 @@ namespace Rock.Blocks.Workflow
                 {
                     InitialAction = CreateErrorMessage( null, null, errorMessage )
                 };
-            }
-
-            if ( CheckAndProcessLoginRequired( workflow ) )
-            {
-                return null;
             }
 
             if ( workflow.Id == 0 )
@@ -437,6 +439,17 @@ namespace Rock.Blocks.Workflow
             if ( workflowType == null )
             {
                 return ValidateWorkflow( null, null, out errorMessage );
+            }
+            else if ( IsLoginRequiredAndMissing( workflowType ) )
+            {
+                errorMessage = new InteractiveMessageBag
+                {
+                    Type = InteractiveMessageType.Warning,
+                    Title = "Login Required",
+                    Content = "You must be logged in to complete this form."
+                };
+
+                return null;
             }
             else if ( workflowGuid.HasValue )
             {
@@ -596,6 +609,11 @@ namespace Rock.Blocks.Workflow
             // Set initial values from the page parameters.
             foreach ( var pageParameter in RequestContext.PageParameters )
             {
+                if ( !IsAttributeValueAllowed( workflow, pageParameter.Key, pageParameter.Value ) )
+                {
+                    continue;
+                }
+
                 ValidateAttributeValue( workflow, pageParameter.Key, pageParameter.Value );
                 workflow.SetAttributeValue( pageParameter.Key, pageParameter.Value );
             }
@@ -605,10 +623,57 @@ namespace Rock.Blocks.Workflow
             {
                 foreach ( var field in fields )
                 {
+                    if ( !IsAttributeValueAllowed( workflow, field.Key, field.Value ) )
+                    {
+                        continue;
+                    }
+
                     ValidateAttributeValue( workflow, field.Key, field.Value );
                     workflow.SetAttributeValue( field.Key, field.Value );
                 }
             }
+        }
+
+        /// <summary>
+        /// Determines whether a value sent by the client may be stored in the
+        /// workflow attribute. Values for file attributes are only allowed
+        /// when they are the file already stored or a file this person just
+        /// uploaded.
+        /// </summary>
+        /// <param name="workflow">The workflow that will hold the value.</param>
+        /// <param name="key">The key of the attribute.</param>
+        /// <param name="value">The value sent by the client.</param>
+        /// <returns><c>true</c> if the value may be stored; otherwise <c>false</c>.</returns>
+        private bool IsAttributeValueAllowed( Model.Workflow workflow, string key, string value )
+        {
+            if ( workflow.Attributes == null || !workflow.Attributes.TryGetValue( key, out var attribute ) )
+            {
+                return true;
+            }
+
+            var fieldType = attribute.FieldType.Field;
+
+            if ( !( fieldType is Rock.Field.Types.FileFieldType || fieldType is Rock.Field.Types.ImageFieldType || fieldType is Rock.Field.Types.BackgroundCheckFieldType ) )
+            {
+                return true;
+            }
+
+            /*
+                12/03/2026 - MSE
+
+                Workflow actions such as Entity Document Add and Send Email use
+                the file in this attribute. Without this check a visitor could
+                pass the Guid of any existing file and have the workflow attach
+                or move a file they are not allowed to see. The field types and
+                value parsing match PublicAttributeHelper.IsPostedBinaryFileAllowed
+                (a Background Check value is "<provider id>,<file guid>"). The
+                base Binary File field type is left out on purpose, since its
+                picker lists existing permanent files of the configured type,
+                so picking one is expected.
+
+                Reason: Only the stored file or the person's own new upload may be used.
+            */
+            return new BinaryFileService( RockContext ).IsUploadedBinaryFileAllowedForPerson( PublicAttributeHelper.ParseBinaryFileGuid( value ), PublicAttributeHelper.ParseBinaryFileGuid( workflow.GetAttributeValue( key ) ), RequestContext.CurrentPerson );
         }
 
         /// <summary>
@@ -1312,21 +1377,31 @@ namespace Rock.Blocks.Workflow
         /// so and the person is not logged in then they are redirected to the
         /// login page.
         /// </summary>
-        /// <param name="workflow">The workflow being processed.</param>
+        /// <param name="workflowType">The workflow type being processed.</param>
         /// <returns><c>true</c> if a redirect was issued; otherwise <c>false</c>.</returns>
-        private bool CheckAndProcessLoginRequired( Model.Workflow workflow )
+        private bool CheckAndProcessLoginRequired( WorkflowTypeCache workflowType )
         {
-            var workflowType = workflow.WorkflowTypeCache;
-            var isLoginRequired = workflowType.FormBuilderTemplate?.IsLoginRequired
-                ?? workflowType.IsLoginRequired;
-
-            if ( isLoginRequired && RequestContext.CurrentPerson == null )
+            if ( IsLoginRequiredAndMissing( workflowType ) )
             {
                 PageCache.Layout.Site.RedirectToLoginPage( true );
                 return true;
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Determines whether the workflow type requires the person to be
+        /// logged in while nobody is logged in.
+        /// </summary>
+        /// <param name="workflowType">The workflow type being processed.</param>
+        /// <returns><c>true</c> if a login is required but missing; otherwise <c>false</c>.</returns>
+        private bool IsLoginRequiredAndMissing( WorkflowTypeCache workflowType )
+        {
+            var isLoginRequired = workflowType.FormBuilderTemplate?.IsLoginRequired
+                ?? workflowType.IsLoginRequired;
+
+            return isLoginRequired && RequestContext.CurrentPerson == null;
         }
 
         #endregion
@@ -1344,13 +1419,24 @@ namespace Rock.Blocks.Workflow
         private static WorkflowFormPersonEntry GetLegacyMobilePersonEntryDetails( RockContext rockContext, WorkflowAction action, int? currentPersonId, IDictionary<string, object> mergeFields )
         {
             var form = action.ActionTypeCache.WorkflowForm;
+            var template = action.Activity.Workflow.WorkflowTypeCache?.FormBuilderTemplate;
 
-            if ( form == null || !form.AllowPersonEntry )
+            if ( form == null || !form.GetAllowPersonEntry( template ) )
             {
                 return null;
             }
 
-            if ( form.PersonEntryHideIfCurrentPersonKnown && currentPersonId.HasValue )
+            // Use the same effective settings that WorkflowPersonEntryProcessor
+            // uses when saving, so a Form Builder template's person entry settings
+            // decide which fields are shown as well as which values are saved.
+            var settings = form.GetFormPersonEntrySettings( template );
+
+            if ( settings == null )
+            {
+                return null;
+            }
+
+            if ( settings.HideIfCurrentPersonKnown && currentPersonId.HasValue )
             {
                 return null;
             }
@@ -1364,13 +1450,13 @@ namespace Rock.Blocks.Workflow
 
             // Get the default address if it is supposed to show.
             MobileAddress mobileAddress = null;
-            var promptForAddress = ( form.PersonEntryAddressEntryOption != WorkflowActionFormPersonEntryOption.Hidden ) && form.PersonEntryGroupLocationTypeValueId.HasValue;
+            var promptForAddress = ( settings.Address != WorkflowActionFormPersonEntryOption.Hidden ) && settings.AddressTypeValueId.HasValue;
             if ( promptForAddress && ( personEntryPerson?.PrimaryFamilyId ).HasValue )
             {
-                var personEntryGroupLocationTypeValueId = form.PersonEntryGroupLocationTypeValueId.Value;
+                var personEntryGroupLocationTypeValueId = settings.AddressTypeValueId.Value;
 
                 var familyLocation = new GroupLocationService( rockContext ).Queryable()
-                    .Where( a => a.GroupId == personEntryPerson.PrimaryFamilyId.Value && a.GroupLocationTypeValueId == form.PersonEntryGroupLocationTypeValueId )
+                    .Where( a => a.GroupId == personEntryPerson.PrimaryFamilyId.Value && a.GroupLocationTypeValueId == personEntryGroupLocationTypeValueId )
                     .Select( a => a.Location )
                     .FirstOrDefault();
 
@@ -1381,15 +1467,15 @@ namespace Rock.Blocks.Workflow
             {
                 PreHtml = form.PersonEntryPreHtml.ResolveMergeFields( mergeFields ),
                 PostHtml = form.PersonEntryPostHtml.ResolveMergeFields( mergeFields ),
-                CampusIsVisible = form.PersonEntryCampusIsVisible,
-                SpouseEntryOption = GetLegacyMobileVisibility( form.PersonEntrySpouseEntryOption ),
-                GenderEntryOption = GetLegacyMobileVisibility( form.PersonEntryGenderEntryOption ),
-                EmailEntryOption = GetLegacyMobileVisibility( form.PersonEntryEmailEntryOption ),
-                MobilePhoneEntryOption = GetLegacyMobileVisibility( form.PersonEntryMobilePhoneEntryOption ),
-                BirthdateEntryOption = GetLegacyMobileVisibility( form.PersonEntryBirthdateEntryOption ),
-                AddressEntryOption = form.PersonEntryGroupLocationTypeValueId.HasValue ? GetLegacyMobileVisibility( form.PersonEntryAddressEntryOption ) : VisibilityTriState.Hidden,
-                MaritalStatusEntryOption = GetLegacyMobileVisibility( form.PersonEntryMaritalStatusEntryOption ),
-                SpouseLabel = form.PersonEntrySpouseLabel,
+                CampusIsVisible = settings.ShowCampus,
+                SpouseEntryOption = GetLegacyMobileVisibility( settings.SpouseEntry ),
+                GenderEntryOption = GetLegacyMobileVisibility( settings.Gender ),
+                EmailEntryOption = GetLegacyMobileVisibility( settings.Email ),
+                MobilePhoneEntryOption = GetLegacyMobileVisibility( settings.MobilePhone ),
+                BirthdateEntryOption = GetLegacyMobileVisibility( settings.Birthdate ),
+                AddressEntryOption = settings.AddressTypeValueId.HasValue ? GetLegacyMobileVisibility( settings.Address ) : VisibilityTriState.Hidden,
+                MaritalStatusEntryOption = GetLegacyMobileVisibility( settings.MaritalStatus ),
+                SpouseLabel = settings.SpouseLabel,
                 Values = new WorkflowFormPersonEntryValues
                 {
                     Person = mobilePerson,
@@ -1657,7 +1743,10 @@ namespace Rock.Blocks.Workflow
 
             var workflowType = LoadWorkflowTypeCache();
 
-            if ( workflowType != null )
+            // Breadcrumbs are built on a block instance that has no RequestContext.
+            var currentPerson = RequestContext?.CurrentPerson ?? Rock.Net.RockRequestContextAccessor.Current?.CurrentPerson;
+
+            if ( workflowType != null && workflowType.IsAuthorized( Authorization.VIEW, currentPerson ) )
             {
                 result.BreadCrumbs.Add( new BreadCrumbLink( workflowType.Name, pageReference ) );
             }
@@ -1689,7 +1778,7 @@ namespace Rock.Blocks.Workflow
 
             if ( workflow == null )
             {
-                return ActionOk( errorMessage );
+                return ActionOk( CreateErrorMessage( null, null, errorMessage ) );
             }
 
             // Set initial workflow attribute values if this is a new workflow.
@@ -1754,11 +1843,22 @@ namespace Rock.Blocks.Workflow
         public BlockActionResult SaveNote( SaveNoteRequestBag note, Guid workflowGuid )
         {
             var noteClientService = new NoteClientService( RockContext, RequestContext.CurrentPerson );
-            var contextEntity = new WorkflowService( RockContext ).Get( workflowGuid );
+            var contextEntity = LoadWorkflow( null, workflowGuid, out _ );
 
-            if ( contextEntity == null )
+            if ( contextEntity == null || contextEntity.GetNextInteractiveAction( RequestContext.CurrentPerson, null, BlockCache.IsAuthorized( Authorization.EDIT, RequestContext.CurrentPerson ) ) == null )
             {
                 return ActionBadRequest( "Invalid workflow." );
+            }
+
+            // Make sure an existing note belongs to this workflow.
+            if ( note != null && note.IsValidProperty( nameof( note.Bag.IdKey ) ) && note.Bag.IdKey.IsNotNullOrWhiteSpace() )
+            {
+                var existingNote = new NoteService( RockContext ).Get( note.Bag.IdKey, false );
+
+                if ( existingNote == null || existingNote.EntityId != contextEntity.Id || NoteTypeCache.Get( existingNote.NoteTypeId )?.EntityTypeId != contextEntity.TypeId )
+                {
+                    return ActionBadRequest( "Note not found." );
+                }
             }
 
             var noteBag = noteClientService.SaveNote( note, contextEntity, PageCache.Id, this.GetCurrentPageUrl(), RequestContext, out var errorMessage );
@@ -1862,11 +1962,13 @@ namespace Rock.Blocks.Workflow
             {
                 return new WorkflowForm
                 {
-                    Message = new WorkflowFormMessage
-                    {
-                        Type = WorkflowFormMessageType.Error,
-                        Content = "No Workflow Type has been set."
-                    }
+                    Message = errorMessage != null
+                        ? ConvertToLegacyMobileWorkflowFormMessage( errorMessage )
+                        : new WorkflowFormMessage
+                        {
+                            Type = WorkflowFormMessageType.Error,
+                            Content = "No Workflow Type has been set."
+                        }
                 };
             }
 
@@ -1915,7 +2017,7 @@ namespace Rock.Blocks.Workflow
                     }
                 }
 
-                Rock.Workflow.Action.UserEntryForm.SetFormFieldValues( action, ConvertFromLegacyMobileFieldList( formFields ), RockContext );
+                Rock.Workflow.Action.UserEntryForm.SetFormFieldValues( action, ConvertFromLegacyMobileFieldList( formFields ), RockContext, RequestContext.CurrentPerson );
                 var actionData = Rock.Workflow.Action.UserEntryForm.CompleteEntryFormAction( action, formAction, RockContext, RequestContext );
 
                 WriteInteraction( true, workflow, action.ActionTypeId, null );

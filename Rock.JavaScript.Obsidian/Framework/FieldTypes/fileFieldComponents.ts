@@ -21,7 +21,6 @@ import FileUploader from "@Obsidian/Controls/fileUploader.obs";
 import { ConfigurationValueKey, ConfigurationPropertyKey } from "./fileField.partial";
 import { ListItemBag } from "@Obsidian/ViewModels/Utility/listItemBag";
 import { updateRefValue } from "@Obsidian/Utility/component";
-import { safeParseJson } from "@Obsidian/Utility/stringUtils";
 
 export const EditComponent = defineComponent({
     name: "FileField.Edit",
@@ -153,17 +152,32 @@ export const ConfigurationComponent = defineComponent({
             }
         };
 
+        /*
+            12/17/2026 - MSE
+
+            The server sends and expects the BinaryFileType configuration value as
+            ListItemBag JSON, the same as the Image field. Reading it as a raw Guid
+            left the File Type picker blank, so saving the attribute lost its File Type.
+
+            Reason: File fields must keep the File Type set in their settings.
+        */
+
         // Watch for changes coming in from the parent component and update our
         // data to match the new information.
         watch(() => [props.modelValue, props.configurationProperties], () => {
-            const listItem = safeParseJson<ListItemBag>(props.modelValue[ConfigurationValueKey.BinaryFileType]);
-            fileType.value = listItem?.value ?? "";
+            try {
+                const listItem = JSON.parse(props.modelValue[ConfigurationValueKey.BinaryFileType] || "{}") as ListItemBag | null;
+                fileType.value = listItem?.value ?? "";
+            }
+            catch {
+                fileType.value = props.modelValue[ConfigurationValueKey.BinaryFileType] ?? "";
+            }
         }, {
             immediate: true
         });
 
         // Watch for changes in properties that only require a local UI update.
-        watch(fileType, () => maybeUpdateConfiguration(ConfigurationValueKey.BinaryFileType, JSON.stringify({ value: fileType.value ?? "" })));
+        watch(fileType, () => maybeUpdateConfiguration(ConfigurationValueKey.BinaryFileType, fileType.value ? JSON.stringify({ text: "", value: fileType.value }) : ""));
 
         return {
             fileType,

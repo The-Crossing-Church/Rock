@@ -39,7 +39,7 @@ namespace Rock.Model
         public static string CreatePreviewHTML( Schedule entity )
         {
             var sbPreviewHtml = new System.Text.StringBuilder();
-            sbPreviewHtml.Append( $@"<strong>iCalendar Content</strong><div style='white-space: pre' Font-Names='Consolas' Font-Size='9'><br />{entity.iCalendarContent}</div>" );
+            sbPreviewHtml.Append( $@"<strong>iCalendar Content</strong><div style='white-space: pre' Font-Names='Consolas' Font-Size='9'><br />{entity.iCalendarContent.EncodeHtml()}</div>" );
 
             var calendarList = CalendarCollection.Load( new System.IO.StringReader( entity.iCalendarContent ) );
             Calendar calendar = null;
@@ -107,6 +107,12 @@ namespace Rock.Model
         public Schedule Copy( string id )
         {
             var schedule = Get( id );
+
+            if ( schedule == null )
+            {
+                return null;
+            }
+
             var newSchedule = schedule.CloneWithoutIdentity();
             newSchedule.Name += " - Copy";
             this.Add( newSchedule );
