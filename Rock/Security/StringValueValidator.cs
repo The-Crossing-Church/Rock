@@ -119,6 +119,9 @@ namespace Rock.Security
                 // Handlers from other specifications and vendor prefixes.
                 @"animationcancel|animationend|animationiteration|animationstart|" +
                 @"beforecopy|beforecut|beforepaste|command|" +
+                @"contentvisibilityautostatechange|focusin|focusout|" +
+                @"fullscreenchange|fullscreenerror|gotpointercapture|" +
+                @"lostpointercapture|mousewheel|pagereveal|pageswap|" +
                 @"pointercancel|pointerdown|pointerenter|pointerleave|" +
                 @"pointermove|pointerout|pointerover|pointerrawupdate|pointerup|" +
                 @"scrollend|search|selectionchange|selectstart|" +
@@ -143,6 +146,7 @@ namespace Rock.Security
         private static readonly Regex AnyHtmlTagPattern = new Regex( @"<[a-zA-Z!/]", DefaultOptions );
 
         private static readonly Regex ControlCharacterPattern = new Regex( "[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]", DefaultOptions );
+
         private static readonly Regex BidiOverridePattern = new Regex( "[\u202A-\u202E\u2066-\u2069]", DefaultOptions );
 
         #endregion
